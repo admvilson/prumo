@@ -507,12 +507,13 @@ end $$;
 -- Confere um código de convite antes do cadastro (limite de tentativas por IP)
 create or replace function prumo.verificar_codigo(p_codigo text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare v_ip text := prumo_privado.ip(); c record;
+declare v_ip text := prumo_privado.ip(); c record; achou boolean;
 begin
   if prumo_privado.bloqueado('cod:'||v_ip, 10) then return jsonb_build_object('ok', false, 'erro', 'Muitas tentativas. Aguarde 15 minutos.'); end if;
   select * into c from prumo.codigos where codigo = upper(trim(p_codigo)) and usado_por is null and not cancelado;
-  insert into prumo_privado.tentativas (chave, sucesso) values ('cod:'||v_ip, found);
-  if not found then return jsonb_build_object('ok', false, 'erro', 'Código inválido ou já utilizado.'); end if;
+  achou := found;
+  insert into prumo_privado.tentativas (chave, sucesso) values ('cod:'||v_ip, achou);
+  if not achou then return jsonb_build_object('ok', false, 'erro', 'Código inválido ou já utilizado.'); end if;
   return jsonb_build_object('ok', true, 'meses', c.meses);
 end $$;
 
