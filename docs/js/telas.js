@@ -59,7 +59,7 @@ const Telas = (() => {
           <div class="legenda" style="margin-top:12px">${top.map(x => `<div><i class="ponto" style="background:${esc(x.cor)}"></i><span>${esc(x.nome)}</span><b class="num">${moeda(x.valor)}</b><small class="sub" style="width:38px;text-align:right">${UI.pct(x.valor / (r.despesas || 1))}</small></div>`).join('')}</div></div>
       </div>
       <div class="grade g-3" style="margin-top:16px">
-        <div class="painel"><h3>Próximos vencimentos <a class="bt bt-link peq" href="#/agenda">ver tudo</a></h3>
+        <div class="painel"><h3>Próximos vencimentos <a class="bt bt-link peq" href="#/pagar">ver tudo</a></h3>
           ${pend.length ? `<div class="lista">${pend.slice(0, 7).map(itemPendencia).join('')}</div>` : vazio('Nada para pagar nos próximos 15 dias.', ' 🎉')}</div>
         <div class="painel"><h3>Orçamentos do mês <a class="bt bt-link peq" href="#/orcamentos">ajustar</a></h3>
           ${orc.length ? orc.slice(0, 6).map(barraOrc).join('') : vazio('Nenhum orçamento definido.', '<br><a href="#/orcamentos">Defina limites por categoria</a>')}</div>
@@ -205,40 +205,88 @@ const Telas = (() => {
     }));
   }
 
-  // ====================================================== LANÇAMENTOS
-  const filtro = { busca: '', tipo: '', origem: '', categoria: '', status: '', natureza: '' };
-  function lancamentos(c) {
-    const ym = E.mes, h = UI.hoje();
-    let lista = A.doMes(ym);
-    const b = filtro.busca.toLowerCase();
-    if (b) lista = lista.filter(l => (l.descricao + ' ' + A.nomeCat(l.categoria_id) + ' ' + (l.tags || []).join(' ') + ' ' + (l.obs || '') + ' ' + (A.porId('favorecidos', l.favorecido_id)?.nome || '')).toLowerCase().includes(b) || String(l.valor).includes(b.replace(',', '.')));
-    if (filtro.tipo) lista = lista.filter(l => l.tipo === filtro.tipo);
-    if (filtro.origem) lista = lista.filter(l => l.conta_id === filtro.origem || l.conta_destino_id === filtro.origem || l.cartao_id === filtro.origem);
-    if (filtro.categoria) lista = lista.filter(l => (l.categoria_id || '-') === filtro.categoria);
-    if (filtro.natureza) lista = lista.filter(l => l.tipo === 'despesa' && A.natureza(l) === filtro.natureza);
-    if (filtro.status) lista = lista.filter(l => filtro.status === 'pago' ? l.pago : filtro.status === 'atrasado' ? !l.pago && l.data < h && !l.cartao_id : !l.pago);
-    lista.sort((a, b) => b.data.localeCompare(a.data) || b.criado_em.localeCompare(a.criado_em));
-    const tot = t => A.soma(lista.filter(l => l.tipo === t));
-    const dias = {}; lista.forEach(l => (dias[l.data] ||= []).push(l));
+  // ====================================================== CONTAS A PAGAR / CONTAS A RECEBER
+  // Cada uma com sua tela e seu formulário. Tudo o que sai de dinheiro é "a pagar"; tudo o que entra, "a receber".
+  const filtro = { pagar: { busca: '', origem: '', categoria: '', status: '', natureza: '' }, receber: { busca: '', origem: '', categoria: '', status: '' } };
+  const modoFluxo = { pagar: 'lista', receber: 'lista' };
+  const pagar = c => fluxo(c, 'despesa');
+  const receber = c => fluxo(c, 'receita');
+  function fluxo(c, tipo) {
+    const desp = tipo === 'despesa', chave = desp ? 'pagar' : 'receber', F = filtro[chave];
+    const ym = E.mes, h = UI.hoje(), mesAtual = ym === h.slice(0, 7);
+    const T = desp ? { pago: 'Pago', pagos: 'Pagas', falta: 'Falta pagar', novo: 'Nova despesa', vazio: 'Nenhuma despesa neste mês.', cls: 'despesa', ico: 'pagar' }
+      : { pago: 'Recebido', pagos: 'Recebidas', falta: 'Falta receber', novo: 'Nova receita', vazio: 'Nenhuma receita neste mês.', cls: 'receita', ico: 'receber' };
+    const passa = l => {
+      const b = F.busca.toLowerCase();
+      if (b && !((l.descricao + ' ' + A.nomeCat(l.categoria_id) + ' ' + (l.tags || []).join(' ') + ' ' + (l.obs || '') + ' ' + (A.porId('favorecidos', l.favorecido_id)?.nome || '')).toLowerCase().includes(b) || String(l.valor).includes(b.replace(',', '.')))) return false;
+      if (F.origem && l.conta_id !== F.origem && l.cartao_id !== F.origem) return false;
+      if (F.categoria && (l.categoria_id || '-') !== F.categoria) return false;
+      if (F.natureza && A.natureza(l) !== F.natureza) return false;
+      if (F.status === 'pago' && !l.pago) return false;
+      if (F.status === 'pendente' && (l.pago || l.cartao_id)) return false;
+      if (F.status === 'atrasado' && (l.pago || l.cartao_id || l.data >= h)) return false;
+      return true;
+    };
+    const doMes = A.doMes(ym, l => l.tipo === tipo);
+    const lista = doMes.filter(passa).sort((a, b) => a.data.localeCompare(b.data) || a.criado_em.localeCompare(b.criado_em));
+    const atrasadasAnt = mesAtual ? db.lancamentos.filter(l => l.tipo === tipo && !l.pago && !l.cartao_id && l.data < ym + '-01' && passa(l)) : [];
+    const atrasadas = [...atrasadasAnt, ...lista.filter(l => !l.pago && !l.cartao_id && l.data < h)];
+    const aVencer = lista.filter(l => !l.pago && !l.cartao_id && l.data >= h);
+    const feitas = lista.filter(l => l.pago && !l.cartao_id).sort((a, b) => b.data.localeCompare(a.data));
+    const cartao = desp ? lista.filter(l => l.cartao_id) : [];
+    const faturas = desp && !F.categoria && !F.natureza && !F.busca && F.status !== 'pago' ? A.pendencias().filter(p => p.fatura && p.data.slice(0, 7) === ym && (!F.origem || p.cartao.id === F.origem)) : [];
+    const total = A.soma(doMes), pagoV = A.soma(doMes.filter(l => l.pago && !l.cartao_id)), noCartao = A.soma(doMes.filter(l => l.cartao_id));
+    const faltaV = A.soma(doMes.filter(l => !l.pago && !l.cartao_id)), atrasV = A.soma(atrasadas);
+    const secao = (titulo, itens, extra = '', cls = '') => itens.length ? `<div class="painel secao-fluxo ${cls}" style="margin-bottom:14px"><h3>${titulo} <small>${itens.length} · ${moeda(A.soma(itens))}</small></h3><div class="lista">${extra}${itens.map(itemLanc).join('')}</div></div>` : '';
 
     c.innerHTML = `<div class="barra-ferr">${navMes()}
-        <input class="entrada" type="search" id="f-busca" placeholder="Buscar descrição, categoria, valor…" value="${esc(filtro.busca)}" maxlength="60" aria-label="Buscar">
-        <select class="entrada" id="f-tipo" aria-label="Tipo">${[['', 'Todos os tipos'], ['receita', 'Receitas'], ['despesa', 'Despesas'], ['transferencia', 'Transferências'], ['fatura', 'Pagamentos de fatura']].map(([v, t]) => `<option value="${v}" ${filtro.tipo === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <select class="entrada" id="f-origem" aria-label="Conta ou cartão"><option value="">Todas as contas</option>${db.contas.map(k => `<option value="${k.id}" ${filtro.origem === k.id ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}${db.cartoes.map(k => `<option value="${k.id}" ${filtro.origem === k.id ? 'selected' : ''}>💳 ${esc(k.nome)}</option>`).join('')}</select>
-        <select class="entrada" id="f-cat" aria-label="Categoria"><option value="">Todas as categorias</option><option value="-" ${filtro.categoria === '-' ? 'selected' : ''}>Sem categoria</option>${db.categorias.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(k => `<option value="${k.id}" ${filtro.categoria === k.id ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}</select>
-        <select class="entrada" id="f-nat" aria-label="Custo fixo ou variável">${[['', 'Fixos e variáveis'], ['fixo', 'Só custos fixos'], ['variavel', 'Só custos variáveis']].map(([v, t]) => `<option value="${v}" ${filtro.natureza === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <select class="entrada" id="f-status" aria-label="Situação">${[['', 'Pagos e pendentes'], ['pago', 'Pagos/recebidos'], ['pendente', 'Pendentes'], ['atrasado', 'Atrasados']].map(([v, t]) => `<option value="${v}" ${filtro.status === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <button class="bt bt-${T.cls} bt-grande-acao" id="novo-fluxo">${ic(T.ico, 20)} ${T.novo}</button>
+        <div class="alternar"><button data-m="lista" class="${modoFluxo[chave] === 'lista' ? 'ativo' : ''}">Lista</button><button data-m="cal" class="${modoFluxo[chave] === 'cal' ? 'ativo' : ''}">Calendário</button></div></div>
+      <div class="grade g-4" style="margin-bottom:14px">
+        <div class="painel indicador topo-${T.cls}"><div class="rot">${desp ? 'Despesas' : 'Receitas'} do mês</div><div class="val num ${desp ? 'neg' : 'pos'}">${moeda(total)}</div><div class="det">${doMes.length} lançamento(s)</div></div>
+        <div class="painel indicador"><div class="rot">✅ ${T.pago}</div><div class="val num">${moeda(pagoV)}</div>${desp && noCartao ? `<div class="det">+ ${moeda(noCartao)} no cartão</div>` : ''}</div>
+        <div class="painel indicador"><div class="rot">⏳ ${T.falta}</div><div class="val num">${moeda(faltaV)}</div></div>
+        <div class="painel indicador"><div class="rot">⚠️ Atrasadas</div><div class="val num ${atrasadas.length ? 'neg' : ''}">${atrasadas.length}</div><div class="det">${moeda(atrasV)}</div></div></div>
+      <div class="barra-ferr filtros">
+        <input class="entrada" type="search" id="f-busca" placeholder="Buscar descrição, categoria, valor…" value="${esc(F.busca)}" maxlength="60" aria-label="Buscar">
+        <select class="entrada" id="f-status" aria-label="Situação">${[['', 'Todas'], ['pendente', 'Pendentes'], ['pago', T.pagos], ['atrasado', 'Atrasadas']].map(([v, t]) => `<option value="${v}" ${F.status === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <select class="entrada" id="f-cat" aria-label="Categoria"><option value="">Todas as categorias</option><option value="-" ${F.categoria === '-' ? 'selected' : ''}>Sem categoria</option>${db.categorias.filter(k => k.tipo === tipo).sort((a, b) => a.nome.localeCompare(b.nome)).map(k => `<option value="${k.id}" ${F.categoria === k.id ? 'selected' : ''}>${esc(k.icone || '')} ${esc(k.nome)}</option>`).join('')}</select>
+        <select class="entrada" id="f-origem" aria-label="Conta ou cartão"><option value="">${desp ? 'Todas as contas e cartões' : 'Todas as contas'}</option>${db.contas.map(k => `<option value="${k.id}" ${F.origem === k.id ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}${desp ? db.cartoes.map(k => `<option value="${k.id}" ${F.origem === k.id ? 'selected' : ''}>💳 ${esc(k.nome)}</option>`).join('') : ''}</select>
+        ${desp ? `<select class="entrada" id="f-nat" aria-label="Custo fixo ou variável">${[['', 'Fixos e variáveis'], ['fixo', 'Só custos fixos'], ['variavel', 'Só custos variáveis']].map(([v, t]) => `<option value="${v}" ${F.natureza === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
       </div>
-      <div class="grade g-3" style="margin-bottom:14px">
-        <div class="painel indicador"><div class="rot">Receitas</div><div class="val num pos">${moeda(tot('receita'))}</div></div>
-        <div class="painel indicador"><div class="rot">Despesas</div><div class="val num neg">${moeda(tot('despesa'))}</div></div>
-        <div class="painel indicador"><div class="rot">Diferença</div><div class="val num">${moeda(tot('receita') - tot('despesa'))}</div><div class="det">${lista.length} lançamento(s)</div></div></div>
-      <div class="painel">${Object.keys(dias).length ? Object.entries(dias).map(([d, ls]) => `<div class="dia-tit"><span>${UI.diaExtenso(d)}</span><span>${UI.dataBR(d)}</span></div>${ls.map(itemLanc).join('')}`).join('') : vazio('Nenhum lançamento neste mês.', '<br>Toque no botão + para adicionar.')}</div>`;
-    ligarMes(c);
-    let t; $('#f-busca', c).addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { filtro.busca = e.target.value; A.redesenhar(); const i = $('#f-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); });
-    [['#f-tipo', 'tipo'], ['#f-origem', 'origem'], ['#f-cat', 'categoria'], ['#f-nat', 'natureza'], ['#f-status', 'status']].forEach(([s, k]) => $(s, c).addEventListener('change', e => { filtro[k] = e.target.value; A.redesenhar(); }));
-    ligarItensLanc(c);
+      <div id="fl"></div>`;
+    const fl = $('#fl', c);
+    if (modoFluxo[chave] === 'lista') {
+      const fat = faturas.length ? faturas.map((p, i) => itemPendencia(p, i)).join('') : '';
+      fl.innerHTML = (secao('⚠️ Atrasadas', atrasadas, '', 'alerta')
+        + (aVencer.length || fat ? `<div class="painel secao-fluxo" style="margin-bottom:14px"><h3>📅 A vencer <small>${aVencer.length + faturas.length} · ${moeda(A.soma(aVencer) + A.soma(faturas))}</small></h3><div class="lista">${fat}${aVencer.map(itemLanc).join('')}</div></div>` : '')
+        + secao(desp ? '💳 Compras no cartão (entram na fatura)' : '', cartao)
+        + secao(`✅ ${T.pagos}`, feitas))
+        || `<div class="painel">${vazio(T.vazio, `<br>Toque em “${T.novo}” para começar.`)}</div>`;
+      ligarPendencias(fl);
+    } else {
+      const [a, m] = ym.split('-').map(Number), off = new Date(a, m - 1, 1).getDay();
+      const dias = Array.from({ length: 42 }, (_, i) => UI.iso(new Date(a, m - 1, 1 - off + i)));
+      const doDia = d => db.lancamentos.filter(l => l.tipo === tipo && !l.cartao_id && (l.pago ? (l.data_pagamento || l.data) : l.data) === d && passa(l));
+      fl.innerHTML = `<div class="painel"><div class="calendario">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(d => `<div class="cab">${d}</div>`).join('')}
+        ${dias.map(d => { const x = doDia(d), pend = A.soma(x.filter(l => !l.pago)), ok = x.filter(l => l.pago).length;
+          return `<div class="dia ${d.slice(0, 7) !== ym ? 'fora' : ''} ${d === h ? 'hoje' : ''}" data-dia="${d}" role="button" tabindex="0"><span class="n">${+d.slice(8)}</span>${pend ? `<span class="v ${desp ? 'neg' : 'pos'} num">${desp ? '−' : '+'}${esc(UI.abrev(pend))}</span>` : ''}${ok ? `<span class="v sub">✓ ${ok}</span>` : ''}</div>`; }).join('')}</div>
+        <p class="peq sub" style="margin-top:10px">Valor = ${desp ? 'a pagar' : 'a receber'} no dia · ✓ = já ${desp ? 'pagas' : 'recebidas'}.</p></div>`;
+      $$('[data-dia]', fl).forEach(el => el.addEventListener('click', () => {
+        const d = el.dataset.dia, x = doDia(d);
+        janela({ titulo: UI.diaExtenso(d) + ' · ' + UI.dataBR(d), corpo: `${x.length ? `<div class="lista">${x.map(itemLanc).join('')}</div>` : vazio('Nada neste dia.')}
+          <div class="acoes"><button class="bt bt-${T.cls}" id="nd">${ic(T.ico, 18)} ${T.novo} neste dia</button></div>`,
+          aoAbrir: (cx, fechar) => { ligarItensLanc(cx); cx.querySelector('#nd').onclick = () => { fechar(); formLancamento(null, { tipo, data: d, pago: d <= h }); }; $$('[data-lanc],[data-alterna]', cx).forEach(b => b.addEventListener('click', () => setTimeout(fechar, 50))); } });
+      }));
+    }
+    ligarMes(c); ligarItensLanc(fl);
+    $('#novo-fluxo', c).onclick = () => formLancamento(null, { tipo });
+    $$('[data-m]', c).forEach(b => b.addEventListener('click', () => { modoFluxo[chave] = b.dataset.m; A.redesenhar(); }));
+    let t; $('#f-busca', c).addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { F.busca = e.target.value; A.redesenhar(); const i = $('#f-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); });
+    [['#f-origem', 'origem'], ['#f-cat', 'categoria'], ['#f-nat', 'natureza'], ['#f-status', 'status']].forEach(([s, k]) => { const el = $(s, c); if (el) el.addEventListener('change', e => { F[k] = e.target.value; A.redesenhar(); }); });
   }
+  const novaDespesa = (padrao = {}) => formLancamento(null, { tipo: 'despesa', ...padrao });
+  const novaReceita = (padrao = {}) => formLancamento(null, { tipo: 'receita', ...padrao });
 
   function itemLanc(l) {
     const cor = l.tipo === 'receita' ? 'pos' : l.tipo === 'despesa' ? 'neg' : '';
@@ -272,57 +320,56 @@ const Telas = (() => {
     }
   }
 
-  // ---------- Formulário de lançamento ----------
+  // ---------- Formulários de despesa e de receita (cada um com o seu) ----------
   function formLancamento(l = null, padrao = {}) {
+    if ((l || padrao).tipo === 'transferencia') return formTransferencia(l, padrao);
     const novo = !l; l = l || { tipo: 'despesa', data: E.mes === UI.hoje().slice(0, 7) ? UI.hoje() : E.mes + '-01', pago: true, ...padrao };
-    let tipo = l.tipo;
+    if (novo && l.pago === undefined) l.pago = true;
+    const tipo = l.tipo, desp = tipo === 'despesa';
     const formaAtual = l.cartao_id ? 'k:' + l.cartao_id : l.conta_id ? 'c:' + l.conta_id : (A.contasAtivas()[0] ? 'c:' + A.contasAtivas()[0].id : '');
-    const descricoes = [...new Set(db.lancamentos.map(x => x.descricao.replace(/ \(\d+\/\d+\)$/, '')))].slice(-300);
+    const descricoes = [...new Set(db.lancamentos.filter(x => x.tipo === tipo).map(x => x.descricao.replace(/ \(\d+\/\d+\)$/, '')))].slice(-300);
+    const SUG = desp ? ['Aluguel', 'Condomínio', 'Energia elétrica', 'Água', 'Internet', 'Celular', 'Supermercado', 'Feira', 'Farmácia', 'Combustível', 'Plano de saúde', 'Escola', 'Faculdade', 'Restaurante', 'Streaming', 'IPTU', 'IPVA', 'Seguro do carro', 'Academia', 'Cartão de crédito', 'Empréstimo', 'Financiamento']
+      : ['Salário', '13º salário', 'Férias', 'Adiantamento', 'Comissão', 'Freelance', 'Venda', 'Aluguel recebido', 'Rendimentos', 'Reembolso', 'Pensão', 'Restituição do IR', 'PIX recebido', 'Bônus', 'Pró-labore'];
+    const contasOp = db.contas.filter(k => k.ativa || k.id === l.conta_id);
+    const opF = [...contasOp.map(k => ['c:' + k.id, k.nome]), ...(desp ? db.cartoes.filter(k => k.ativo || k.id === l.cartao_id).map(k => ['k:' + k.id, '💳 ' + k.nome]) : [])];
+    const tagsUsadas = [...new Set(db.lancamentos.flatMap(x => x.tags || []))];
     const corpo = `<form id="f-lanc" novalidate>
-      <div style="text-align:center;margin-bottom:14px"><div class="alternar" role="group" aria-label="Tipo">${[['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência']].map(([v, t]) => `<button type="button" data-v="${v}" class="${tipo === v ? 'ativo' : ''}" ${!novo && l.grupo ? 'disabled' : ''}>${t}</button>`).join('')}</div></div>
+      <div class="lanc-cab ${desp ? 'despesa' : 'receita'}"><span class="ico">${ic(desp ? 'pagar' : 'receber', 22)}</span><div><b>${desp ? 'Saída de dinheiro' : 'Entrada de dinheiro'}</b><small>${desp ? 'Conta, compra, boleto ou pagamento' : 'Salário, venda, PIX recebido ou rendimento'}</small></div></div>
       <div class="grade-2">${campo({ nome: 'valor', rotulo: 'Valor (R$)', obrig: true, valor: UI.valorEdit(l.valor), attrs: 'inputmode="numeric" placeholder="0,00" autocomplete="off"' })}
-      ${campo({ nome: 'data', rotulo: 'Data', tipo: 'date', obrig: true, valor: l.data })}</div>
-      ${campo({ nome: 'descricao', rotulo: 'Descrição', obrig: true, max: 120, valor: novo ? '' : l.descricao, attrs: 'list="l-desc" autocomplete="off" placeholder="Ex.: Supermercado"' })}<datalist id="l-desc">${descricoes.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
-      <div class="grade-2"><div id="cx-forma"></div><div id="cx-cat"></div></div>
-      <div id="cx-destino"></div>
-      <div id="cx-nat">${campo({ nome: 'natureza', rotulo: 'Tipo de custo', tipo: 'select', valor: l.natureza || '', opcoes: [['', 'Automático (pela categoria)'], ['fixo', 'Fixo — se repete todo mês'], ['variavel', 'Variável — muda conforme o uso']] })}</div>
-      <label class="check" id="cx-pago"><input type="checkbox" name="pago" ${l.pago ? 'checked' : ''}> <span id="txt-pago"></span></label>
-      ${novo ? `<div class="grade-2">${campo({ nome: 'repetir', rotulo: 'Repetir', tipo: 'select', valor: 'nao', opcoes: [['nao', 'Não repetir'], ['parcelado', 'Parcelado (divide o valor)'], ['mensal', 'Todo mês (valor fixo)']] })}
-        ${campo({ nome: 'vezes', rotulo: 'Quantas vezes', tipo: 'number', valor: 2, attrs: 'min="2" max="420" inputmode="numeric" disabled' })}</div>` : (l.parcelas ? `<p class="peq sub">Parcela ${l.parcela} de ${l.parcelas}.</p>` : '')}
-      <details ${l.favorecido_id || (l.tags || []).length || l.obs ? 'open' : ''}><summary class="peq" style="cursor:pointer;margin-bottom:10px;color:var(--petroleo);font-weight:600">Mais detalhes (favorecido, etiquetas, observação)</summary>
-        ${campo({ nome: 'favorecido_id', rotulo: 'Favorecido / pagador', tipo: 'select', valor: l.favorecido_id || '', opcoes: [['', '—'], ...db.favorecidos.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(f => [f.id, f.nome])] })}
-        ${campo({ nome: 'tags', rotulo: 'Etiquetas', valor: (l.tags || []).join(', '), max: 200, ajuda: 'Separe por vírgula. Ex.: viagem, trabalho' })}
+      ${campo({ nome: 'data', rotulo: desp ? 'Data / vencimento' : 'Data / previsão', tipo: 'date', obrig: true, valor: l.data })}</div>
+      ${campo({ nome: 'descricao', rotulo: 'Descrição', obrig: true, max: 120, valor: novo ? (l.descricao || '') : l.descricao, attrs: `list="l-desc" autocomplete="off" placeholder="${desp ? 'Ex.: Supermercado' : 'Ex.: Salário'}"` })}${UI.sugestoes('l-desc', [...descricoes.reverse(), ...SUG])}
+      <div class="grade-2">${campo({ nome: 'forma', rotulo: desp ? 'Pago com' : 'Entra na conta', tipo: 'select', obrig: true, valor: opF.some(o => o[0] === formaAtual) ? formaAtual : opF[0]?.[0], opcoes: opF.length ? opF : [['', 'Cadastre uma conta primeiro']] })}
+        <div>${campo({ nome: 'categoria_id', rotulo: 'Categoria', tipo: 'select', valor: l.categoria_id ?? '', opcoes: opcoesCategorias(tipo, l.categoria_id) })}<div class="nat-info" id="nat-info"></div></div></div>
+      <label class="check" id="cx-pago"><input type="checkbox" name="pago" ${l.pago ? 'checked' : ''}> <span>${desp ? 'Já paguei' : 'Já recebi'}</span></label>
+      ${novo ? `<div class="grade-2">${campo({ nome: 'repetir', rotulo: 'Repetir', tipo: 'select', obrig: true, valor: 'nao', opcoes: [['nao', 'Não repetir'], ['parcelado', 'Parcelado (divide o valor)'], ['mensal', 'Todo mês (valor fixo)']] })}
+        ${campo({ nome: 'vezes', rotulo: 'Quantas vezes', tipo: 'number', obrig: true, valor: 2, attrs: 'min="2" max="420" inputmode="numeric" disabled' })}</div>` : (l.parcelas ? `<p class="peq sub">Parcela ${l.parcela} de ${l.parcelas}.</p>` : '')}
+      <details ${l.favorecido_id || (l.tags || []).length || l.obs ? 'open' : ''}><summary class="peq" style="cursor:pointer;margin-bottom:10px;color:var(--petroleo);font-weight:600">Mais detalhes (${desp ? 'favorecido' : 'pagador'}, etiquetas, observação)</summary>
+        ${campo({ nome: 'favorecido_id', rotulo: desp ? 'Para quem pagou' : 'Quem pagou', tipo: 'select', valor: l.favorecido_id || '', opcoes: [['', '—'], ...db.favorecidos.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(f => [f.id, f.nome])] })}
+        ${campo({ nome: 'tags', rotulo: 'Etiquetas', valor: (l.tags || []).join(', '), max: 200, ajuda: tagsUsadas.length ? 'Já usadas: ' + tagsUsadas.slice(0, 8).map(esc).join(', ') : 'Separe por vírgula. Ex.: viagem, trabalho' })}
         ${campo({ nome: 'obs', rotulo: 'Observação', tipo: 'textarea', valor: l.obs || '', max: 1000 })}</details>
       <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="b-exc" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button><button type="button" class="bt bt-sec" id="b-dup">${ic('duplicar', 18)} Duplicar</button>`}
-        <button class="bt bt-pri" type="submit">${ic('check', 18)} Salvar</button></div></form>`;
+        <button class="bt bt-${desp ? 'despesa' : 'receita'}" type="submit">${ic('check', 18)} Salvar ${desp ? 'despesa' : 'receita'}</button></div></form>`;
 
-    janela({ titulo: novo ? 'Novo lançamento' : 'Editar lançamento', corpo, aoAbrir: (cx, fechar) => {
+    janela({ titulo: novo ? (desp ? 'Nova despesa' : 'Nova receita') : (desp ? 'Editar despesa' : 'Editar receita'), corpo, aoAbrir: (cx, fechar) => {
       const f = $('#f-lanc', cx);
-      const desenhar = () => {
-        $$('.alternar button', f).forEach(b => b.classList.toggle('ativo', b.dataset.v === tipo));
-        const contas = db.contas.filter(k => k.ativa || k.id === l.conta_id || k.id === l.conta_destino_id);
-        const opF = [...contas.map(k => ['c:' + k.id, (tipo === 'transferencia' ? 'De: ' : '') + k.nome]), ...(tipo === 'despesa' ? db.cartoes.filter(k => k.ativo || k.id === l.cartao_id).map(k => ['k:' + k.id, '💳 ' + k.nome]) : [])];
-        const atualF = f.forma ? f.forma.value : formaAtual;
-        $('#cx-forma', f).innerHTML = campo({ nome: 'forma', rotulo: tipo === 'transferencia' ? 'Sai da conta' : tipo === 'receita' ? 'Entra na conta' : 'Pago com', tipo: 'select', obrig: true, valor: opF.some(o => o[0] === atualF) ? atualF : opF[0]?.[0], opcoes: opF.length ? opF : [['', 'Cadastre uma conta primeiro']] });
-        $('#cx-cat', f).innerHTML = tipo === 'transferencia' ? '' : campo({ nome: 'categoria_id', rotulo: 'Categoria', tipo: 'select', valor: f.categoria_id?.value ?? l.categoria_id ?? '', opcoes: opcoesCategorias(tipo, l.categoria_id) });
-        $('#cx-destino', f).innerHTML = tipo !== 'transferencia' ? '' : campo({ nome: 'conta_destino_id', rotulo: 'Vai para a conta', tipo: 'select', obrig: true, valor: f.conta_destino_id?.value ?? l.conta_destino_id ?? '', opcoes: [['', 'Escolha…'], ...contas.map(k => [k.id, k.nome])] });
-        atualizaPago();
-        f.forma.addEventListener('change', atualizaPago);
+      // o tipo de custo (fixo ou variável) vem do cadastro da categoria
+      const natInfo = () => {
+        const k = A.porId('categorias', f.categoria_id.value), el = $('#nat-info', f);
+        if (!desp) { el.innerHTML = ''; return; }
+        el.innerHTML = k ? (k.natureza === 'fixo' ? '🧱 Custo <b>fixo</b> (definido na categoria)' : '〰️ Custo <b>variável</b> (definido na categoria)') : '<span class="sub">Sem categoria: conta como variável</span>';
       };
       const atualizaPago = () => {
-        $('#cx-nat', f).classList.toggle('oculto', tipo !== 'despesa');
         const cartao = f.forma?.value.startsWith('k:');
         $('#cx-pago', f).classList.toggle('oculto', !!cartao);
-        $('#txt-pago', f).textContent = tipo === 'receita' ? 'Já recebi' : tipo === 'transferencia' ? 'Já foi feita' : 'Já paguei';
         if (f.repetir) { const o = f.repetir.querySelector('[value=parcelado]'); o.textContent = cartao ? 'Parcelado no cartão' : 'Parcelado (divide o valor)'; }
       };
-      $$('.alternar button', f).forEach(b => b.addEventListener('click', () => { tipo = b.dataset.v; desenhar(); }));
-      desenhar();
+      f.forma.addEventListener('change', atualizaPago); f.categoria_id.addEventListener('change', natInfo);
+      atualizaPago(); natInfo();
       if (f.repetir) f.repetir.addEventListener('change', () => { f.vezes.disabled = f.repetir.value === 'nao'; if (f.repetir.value === 'mensal' && +f.vezes.value < 3) f.vezes.value = 12; });
       // sugere a categoria pela descrição já usada antes
       f.descricao.addEventListener('change', () => {
         const ant = [...db.lancamentos].reverse().find(x => x.descricao.replace(/ \(\d+\/\d+\)$/, '').toLowerCase() === f.descricao.value.trim().toLowerCase() && x.tipo === tipo);
-        if (ant && f.categoria_id && !f.categoria_id.value) f.categoria_id.value = ant.categoria_id || '';
+        if (ant && !f.categoria_id.value) { f.categoria_id.value = ant.categoria_id || ''; natInfo(); }
       });
       const v = ligarForm(f, {
         valor: valorRegra(), data: dataRegra,
@@ -332,7 +379,6 @@ const Telas = (() => {
       });
       f.addEventListener('submit', async e => {
         e.preventDefault();
-        if (tipo === 'transferencia' && f.conta_destino_id && f.conta_destino_id.value === f.forma.value.slice(2)) { v.erro('conta_destino_id', 'Escolha uma conta diferente da de origem.'); return; }
         if (!f.forma.value) { aviso('Cadastre uma conta primeiro em "Contas e cartões".', 'erro'); return; }
         if (!v.validar()) return;
         const d = v.valores();
@@ -340,9 +386,8 @@ const Telas = (() => {
         const cartao = ft === 'k' ? A.porId('cartoes', fid) : null;
         const base = {
           tipo, descricao: d.descricao, valor: V.valor(d.valor), data: d.data,
-          conta_id: ft === 'c' ? fid : null, cartao_id: cartao ? cartao.id : null, conta_destino_id: tipo === 'transferencia' ? d.conta_destino_id : null,
-          categoria_id: tipo === 'transferencia' ? null : (d.categoria_id || null), favorecido_id: d.favorecido_id || null,
-          natureza: tipo === 'despesa' ? (d.natureza || (novo && d.repetir === 'mensal' ? 'fixo' : null)) : null,
+          conta_id: ft === 'c' ? fid : null, cartao_id: cartao ? cartao.id : null, conta_destino_id: null,
+          categoria_id: d.categoria_id || null, favorecido_id: d.favorecido_id || null, natureza: null,
           tags: d.tags.split(',').map(t => t.trim()).filter(Boolean), obs: d.obs || null,
         };
         if (cartao) { base.fatura = A.calcFatura(cartao, d.data); base.pago = novo ? false : (l.cartao_id === cartao.id && l.fatura === base.fatura ? l.pago : false); base.data_pagamento = base.pago ? l.data_pagamento : null; }
@@ -362,9 +407,9 @@ const Telas = (() => {
               itens.push(it);
             }
             if (itens.some(i => i.valor <= 0)) { aviso('Valor pequeno demais para tantas parcelas.', 'erro'); return; }
-            if (await tratar(() => Dados.inserir('lancamentos', itens), n > 1 ? `${n} lançamentos criados.` : 'Lançamento salvo.')) fechar();
+            if (await tratar(() => Dados.inserir('lancamentos', itens), n > 1 ? `${n} ${desp ? 'despesas' : 'receitas'} criadas.` : (desp ? 'Despesa salva.' : 'Receita salva.'))) fechar();
           } else {
-            let ids = [l.id];
+            const ids = [l.id];
             if (l.grupo) {
               const prox = db.lancamentos.filter(x => x.grupo === l.grupo && x.data > l.data);
               if (prox.length) {
@@ -373,18 +418,18 @@ const Telas = (() => {
                 if (r === 'prox') {
                   const { data, descricao, pago, data_pagamento, fatura, ...comum } = base;
                   if (l.parcelas) delete comum.valor;
-                  if (!await tratar(async () => { await Dados.atualizar('lancamentos', l.id, l.parcelas ? { ...base, descricao: base.descricao } : base); await Dados.atualizar('lancamentos', prox.map(x => x.id), comum); }, 'Lançamentos atualizados.')) return;
+                  if (!await tratar(async () => { await Dados.atualizar('lancamentos', l.id, base); await Dados.atualizar('lancamentos', prox.map(x => x.id), comum); }, 'Atualizado.')) return;
                   if (cartao) for (const x of prox) await Dados.atualizar('lancamentos', x.id, { fatura: A.calcFatura(cartao, x.data) });
                   fechar(); return;
                 }
               }
             }
-            if (await tratar(() => Dados.atualizar('lancamentos', ids, base), 'Lançamento atualizado.')) fechar();
+            if (await tratar(() => Dados.atualizar('lancamentos', ids, base), 'Atualizado.')) fechar();
           }
         });
       });
       if (!novo) {
-        $('#b-dup', f).onclick = () => { fechar(); const { id, grupo, parcela, parcelas, criado_em, fitid, ...resto } = l; formLancamento(null, { ...resto, descricao: l.descricao.replace(/ \(\d+\/\d+\)$/, ''), data: UI.hoje() }); setTimeout(() => { const ff = $('#f-lanc'); if (ff) { ff.descricao.value = l.descricao.replace(/ \(\d+\/\d+\)$/, ''); } }, 10); };
+        $('#b-dup', f).onclick = () => { fechar(); const { id, grupo, parcela, parcelas, criado_em, fitid, ...resto } = l; formLancamento(null, { ...resto, descricao: l.descricao.replace(/ \(\d+\/\d+\)$/, ''), data: UI.hoje() }); };
         $('#b-exc', f).onclick = async () => {
           let ids = [l.id];
           if (l.grupo) {
@@ -392,11 +437,31 @@ const Telas = (() => {
             const r = await escolher('Excluir', 'Este lançamento faz parte de uma série. O que deseja excluir?', [{ rotulo: 'Só este', valor: 'um' }, ...(prox.length ? [{ rotulo: `Este e os próximos (${prox.length + 1})`, valor: 'prox' }] : []), { rotulo: `Toda a série (${todos.length})`, valor: 'todos' }]);
             if (!r) return;
             if (r === 'prox') ids.push(...prox.map(x => x.id)); if (r === 'todos') ids = todos.map(x => x.id);
-          } else if (!await confirmar('Excluir lançamento', `Excluir "${esc(l.descricao)}" de ${moeda(l.valor)}? Isso não pode ser desfeito.`, { ok: 'Excluir', perigo: true })) return;
+          } else if (!await confirmar('Excluir', `Excluir "${esc(l.descricao)}" de ${moeda(l.valor)}? Isso não pode ser desfeito.`, { ok: 'Excluir', perigo: true })) return;
           if (await tratar(() => Dados.excluir('lancamentos', ids), 'Excluído.')) fechar();
         };
       }
     } });
+  }
+
+  // ---------- Transferência entre contas (não é despesa nem receita) ----------
+  function formTransferencia(l = null, padrao = {}) {
+    const novo = !l; l = l || { data: UI.hoje(), pago: true, descricao: 'Transferência entre contas', ...padrao };
+    const contas = db.contas.filter(k => k.ativa || k.id === l.conta_id || k.id === l.conta_destino_id);
+    janela({ titulo: novo ? 'Transferir entre contas' : 'Editar transferência', corpo: `<form novalidate>
+      <div class="lanc-cab transf"><span class="ico">${ic('transf', 22)}</span><div><b>Mover dinheiro entre suas contas</b><small>Não conta como despesa nem como receita</small></div></div>
+      <div class="grade-2">${campo({ nome: 'valor', rotulo: 'Valor (R$)', obrig: true, valor: UI.valorEdit(l.valor), attrs: 'inputmode="numeric" placeholder="0,00"' })}${campo({ nome: 'data', rotulo: 'Data', tipo: 'date', obrig: true, valor: l.data })}</div>
+      <div class="grade-2">${campo({ nome: 'de', rotulo: 'Sai da conta', tipo: 'select', obrig: true, valor: l.conta_id || '', opcoes: [['', 'Escolha…'], ...contas.map(k => [k.id, k.nome])] })}${campo({ nome: 'para', rotulo: 'Vai para a conta', tipo: 'select', obrig: true, valor: l.conta_destino_id || '', opcoes: [['', 'Escolha…'], ...contas.map(k => [k.id, k.nome])] })}</div>
+      ${campo({ nome: 'descricao', rotulo: 'Descrição', obrig: true, max: 120, valor: l.descricao })}
+      <label class="check"><input type="checkbox" name="pago" ${l.pago ? 'checked' : ''}> <span>Já foi feita</span></label>
+      <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="ex" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button>`}<button class="bt bt-pri">${ic('check', 18)} Salvar</button></div></form>`,
+      aoAbrir: (cx, fechar) => {
+        const f = cx.querySelector('form'), v = ligarForm(f, { valor: valorRegra(), data: dataRegra, para: { valida: x => x === f.de.value ? 'Escolha uma conta diferente da de origem.' : '' } });
+        f.addEventListener('submit', async e => { e.preventDefault(); if (!v.validar()) return; const d = v.valores();
+          const dados = { tipo: 'transferencia', valor: V.valor(d.valor), data: d.data, conta_id: d.de, conta_destino_id: d.para, descricao: d.descricao, pago: d.pago, data_pagamento: d.pago ? d.data : null, cartao_id: null, categoria_id: null, fatura: null };
+          if (await tratar(() => novo ? Dados.inserir('lancamentos', dados) : Dados.atualizar('lancamentos', l.id, dados), 'Transferência salva.')) fechar(); });
+        if (!novo) cx.querySelector('#ex').onclick = async () => { if (await confirmar('Excluir transferência', 'Excluir esta transferência?', { ok: 'Excluir', perigo: true })) if (await tratar(() => Dados.excluir('lancamentos', l.id), 'Excluída.')) fechar(); };
+      } });
   }
 
   // ====================================================== CONTAS E CARTÕES
@@ -409,7 +474,7 @@ const Telas = (() => {
         ${ativas.map(k => `<div class="item clicavel" data-conta="${k.id}"><span class="ic" style="background:${esc(k.cor)};color:#fff">${ic('contas', 18)}</span><span class="meio"><b>${esc(k.nome)}</b><small>${TIPOS_CONTA[k.tipo]}${k.banco ? ' · ' + esc(k.banco) : ''}</small></span>
           <span class="dir"><b class="num ${A.saldoConta(k, h) < 0 ? 'neg' : ''}">${moeda(A.saldoConta(k, h))}</b><small class="sub">previsto fim do mês ${moeda(A.saldoConta(k, fim, true))}</small></span></div>`).join('') || vazio('Nenhuma conta ativa.')}
         ${arquivadas.length ? `<details style="margin-top:10px"><summary class="peq sub" style="cursor:pointer">Contas arquivadas (${arquivadas.length})</summary>${arquivadas.map(k => `<div class="item clicavel" data-conta="${k.id}"><span class="ic" style="background:var(--borda)">${ic('contas', 18)}</span><span class="meio"><b>${esc(k.nome)}</b></span><span class="dir num">${moeda(A.saldoConta(k, h))}</span></div>`).join('')}</details>` : ''}</div>
-      <div class="painel"><h3>Patrimônio por tipo</h3>${(() => { const t = {}; ativas.forEach(k => (t[k.tipo] = (t[k.tipo] || 0) + A.saldoConta(k, h))); const it = Object.entries(t).filter(([, v]) => v > 0).map(([k, v], i) => ({ nome: TIPOS_CONTA[k], valor: r2(v), cor: ['#0E4A5A', '#1E9E6A', '#E2A93B', '#3A7BD5', '#8D98A0'][i % 5] }));
+      <div class="painel"><h3>Patrimônio por tipo</h3>${(() => { const t = {}; ativas.forEach(k => (t[k.tipo] = (t[k.tipo] || 0) + A.saldoConta(k, h))); const it = Object.entries(t).filter(([, v]) => v > 0).map(([k, v], i) => ({ nome: TIPOS_CONTA[k], valor: r2(v), cor: ['#0E4A5A', '#1E9E6A', '#E2A93B', '#3A7BD5', '#8D98A0'][i % 5] })); const gm = A.guardadoMetas(); if (gm > 0) it.push({ nome: 'Metas e investimentos', valor: r2(gm), cor: '#C2569B' });
         return UI.rosca(it, { rotulo: 'Total' }) + `<div class="legenda" style="margin-top:12px">${it.map(x => `<div><i class="ponto" style="background:${x.cor}"></i><span>${esc(x.nome)}</span><b class="num">${moeda(x.valor)}</b></div>`).join('')}</div>`; })()}</div></div>
       <h3 style="margin:22px 0 12px">Cartões de crédito</h3>
       <div class="grade g-3">${db.cartoes.map(k => { const f = A.faturaAtual(k), usado = A.limiteUsado(k);
@@ -419,7 +484,7 @@ const Telas = (() => {
           <div><div class="barra"><i style="width:${Math.min(100, usado / (k.limite || 1) * 100)}%"></i></div><div class="peq" style="display:flex;justify-content:space-between;margin-top:5px;opacity:.85"><span>Disponível ${moeda(k.limite - usado)}</span><span>Fecha dia ${k.dia_fechamento}</span></div></div></div>`; }).join('') || `<div class="painel">${vazio('Nenhum cartão cadastrado.', '<br>Cadastre para acompanhar faturas e limite.')}</div>`}</div>`;
     $('#n-conta', c).onclick = () => formConta();
     $('#n-cartao', c).onclick = () => formCartao();
-    $('#n-transf', c).onclick = () => formLancamento(null, { tipo: 'transferencia' });
+    $('#n-transf', c).onclick = () => formTransferencia();
     $$('[data-conta]', c).forEach(e => e.addEventListener('click', () => formConta(A.porId('contas', e.dataset.conta))));
     $$('[data-cartao]', c).forEach(e => { const abrir = () => verFaturas(A.porId('cartoes', e.dataset.cartao)); e.addEventListener('click', abrir); e.addEventListener('keydown', ev => ev.key === 'Enter' && abrir()); });
   }
@@ -427,9 +492,9 @@ const Telas = (() => {
   function formConta(k = null) {
     const novo = !k; k = k || { tipo: 'corrente', saldo_inicial: 0, cor: '#0E4A5A', ativa: true };
     janela({ titulo: novo ? 'Nova conta' : 'Editar conta', corpo: `<form novalidate>
-      ${campo({ nome: 'nome', rotulo: 'Nome da conta', obrig: true, max: 60, valor: k.nome, attrs: 'placeholder="Ex.: Nubank, Itaú, Carteira"' })}
+      ${campo({ nome: 'nome', rotulo: 'Nome da conta', obrig: true, max: 60, valor: k.nome, attrs: 'list="lista-nomes-conta" autocomplete="off" placeholder="Ex.: Nubank, Itaú, Carteira"' })}${UI.sugestoes('lista-nomes-conta', ['Carteira', 'Conta corrente', 'Poupança', 'Conta salário', ...Listas.bancos().slice(0, 40)])}
       <div class="grade-2">${campo({ nome: 'tipo', rotulo: 'Tipo', tipo: 'select', obrig: true, valor: k.tipo, opcoes: Object.entries(TIPOS_CONTA) })}
-      ${campo({ nome: 'banco', rotulo: 'Banco / instituição', max: 60, valor: k.banco })}</div>
+      ${campo({ nome: 'banco', rotulo: 'Banco / instituição', max: 60, valor: k.banco, attrs: 'list="lista-bancos" autocomplete="off" placeholder="Comece a digitar o nome do banco"' })}</div>${UI.sugestoes('lista-bancos', Listas.bancos())}
       ${campo({ nome: 'saldo_inicial', rotulo: 'Saldo inicial (R$)', valor: UI.valorEdit(k.saldo_inicial), attrs: 'inputmode="decimal" placeholder="0,00"', ajuda: 'Quanto havia na conta antes do primeiro lançamento. Use “-” para saldo negativo.' })}
       ${seletorCor(k.cor)}
       ${novo ? '' : `<label class="check"><input type="checkbox" name="ativa" ${k.ativa ? 'checked' : ''}> <span>Conta ativa (desmarque para arquivar sem perder o histórico)</span></label>`}
@@ -470,7 +535,7 @@ const Telas = (() => {
   function formCartao(k = null) {
     const novo = !k; k = k || { dia_fechamento: 1, dia_vencimento: 10, limite: 0, cor: '#5B3C88', ativo: true, bandeira: 'mastercard' };
     janela({ titulo: novo ? 'Novo cartão de crédito' : 'Editar cartão', corpo: `<form novalidate>
-      ${campo({ nome: 'nome', rotulo: 'Nome do cartão', obrig: true, max: 60, valor: k.nome, attrs: 'placeholder="Ex.: Nubank, Inter Gold"' })}
+      ${campo({ nome: 'nome', rotulo: 'Nome do cartão', obrig: true, max: 60, valor: k.nome, attrs: 'list="lista-cartoes" autocomplete="off" placeholder="Ex.: Nubank, Inter Gold"' })}${UI.sugestoes('lista-cartoes', Listas.nomesCartao())}
       <div class="grade-2">${campo({ nome: 'bandeira', rotulo: 'Bandeira', tipo: 'select', valor: k.bandeira, opcoes: [['visa', 'Visa'], ['mastercard', 'Mastercard'], ['elo', 'Elo'], ['amex', 'American Express'], ['hipercard', 'Hipercard'], ['outra', 'Outra']] })}
       ${campo({ nome: 'limite', rotulo: 'Limite (R$)', obrig: true, valor: UI.valorEdit(k.limite), attrs: 'inputmode="numeric" placeholder="0,00"' })}</div>
       <div class="grade-2">${campo({ nome: 'dia_fechamento', rotulo: 'Dia do fechamento', tipo: 'number', obrig: true, valor: k.dia_fechamento, attrs: 'min="1" max="31" inputmode="numeric"' })}
@@ -551,48 +616,6 @@ const Telas = (() => {
       } });
   }
 
-  // ====================================================== AGENDA (contas a pagar e a receber)
-  let modoAgenda = 'lista';
-  function agenda(c) {
-    const h = UI.hoje(), todas = A.pendencias();
-    const grupos = [
-      ['Atrasadas', todas.filter(p => p.data < h)], ['Hoje', todas.filter(p => p.data === h)],
-      ['Próximos 7 dias', todas.filter(p => p.data > h && p.data <= UI.somaDias(h, 7))],
-      ['Próximos 30 dias', todas.filter(p => p.data > UI.somaDias(h, 7) && p.data <= UI.somaDias(h, 30))],
-      ['Mais adiante', todas.filter(p => p.data > UI.somaDias(h, 30)).slice(0, 40)],
-    ];
-    const pagar30 = A.soma(todas.filter(p => p.tipo === 'despesa' && p.data <= UI.somaDias(h, 30))), receber30 = A.soma(todas.filter(p => p.tipo === 'receita' && p.data <= UI.somaDias(h, 30)));
-    c.innerHTML = `<div class="barra-ferr"><div class="alternar"><button data-m="lista" class="${modoAgenda === 'lista' ? 'ativo' : ''}">Lista</button><button data-m="cal" class="${modoAgenda === 'cal' ? 'ativo' : ''}">Calendário</button></div>
-        <button class="bt bt-sec" id="nova-conta-pagar">${ic('mais', 18)} Conta a pagar</button><button class="bt bt-sec" id="nova-conta-receber">${ic('mais', 18)} Conta a receber</button></div>
-      <div class="grade g-3" style="margin-bottom:16px">
-        <div class="painel indicador"><div class="rot">A pagar (30 dias)</div><div class="val num neg">${moeda(pagar30)}</div></div>
-        <div class="painel indicador"><div class="rot">A receber (30 dias)</div><div class="val num pos">${moeda(receber30)}</div></div>
-        <div class="painel indicador"><div class="rot">Atrasadas</div><div class="val num ${grupos[0][1].length ? 'neg' : ''}">${grupos[0][1].length}</div><div class="det">${moeda(A.soma(grupos[0][1]))}</div></div></div>
-      <div id="ag"></div>`;
-    const ag = $('#ag', c);
-    if (modoAgenda === 'lista') {
-      ag.innerHTML = grupos.filter(g => g[1].length).map(([t, ls]) => `<div class="painel" style="margin-bottom:14px"><h3>${t} <small>${ls.length} · ${moeda(A.soma(ls.filter(x => x.tipo === 'despesa')))} a pagar</small></h3><div class="lista">${ls.map(itemPendencia).join('')}</div></div>`).join('') || `<div class="painel">${vazio('Tudo em dia!', '<br>Nenhuma conta pendente.')}</div>`;
-    } else {
-      const ym = E.mes, [a, m] = ym.split('-').map(Number), ini = new Date(a, m - 1, 1), off = ini.getDay();
-      const dias = Array.from({ length: 42 }, (_, i) => UI.iso(new Date(a, m - 1, 1 - off + i)));
-      const doDia = d => ({ pend: todas.filter(p => p.data === d), pagos: db.lancamentos.filter(l => l.pago && !l.cartao_id && (l.data_pagamento || l.data) === d && ['receita', 'despesa'].includes(l.tipo)) });
-      ag.innerHTML = `<div class="painel"><div style="margin-bottom:12px">${navMes()}</div><div class="calendario">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(d => `<div class="cab">${d}</div>`).join('')}
-        ${dias.map(d => { const x = doDia(d), pg = A.soma(x.pend.filter(p => p.tipo === 'despesa')), rc = A.soma(x.pend.filter(p => p.tipo === 'receita'));
-          return `<div class="dia ${d.slice(0, 7) !== ym ? 'fora' : ''} ${d === h ? 'hoje' : ''}" data-dia="${d}" role="button" tabindex="0"><span class="n">${+d.slice(8)}</span>${pg ? `<span class="v neg num">−${esc(UI.abrev(pg))}</span>` : ''}${rc ? `<span class="v pos num">+${esc(UI.abrev(rc))}</span>` : ''}${x.pagos.length ? `<span class="v sub">✓ ${x.pagos.length}</span>` : ''}</div>`; }).join('')}</div>
-        <p class="peq sub" style="margin-top:10px">Em vermelho: a pagar · em verde: a receber · ✓ já pagos/recebidos no dia.</p></div>`;
-      ligarMes(ag);
-      $$('[data-dia]', ag).forEach(el => el.addEventListener('click', () => {
-        const d = el.dataset.dia, x = doDia(d);
-        janela({ titulo: UI.diaExtenso(d) + ' · ' + UI.dataBR(d), corpo: `${x.pend.length ? `<h3 class="peq sub">Pendentes</h3><div class="lista">${x.pend.map(itemPendencia).join('')}</div>` : ''}${x.pagos.length ? `<h3 class="peq sub" style="margin-top:10px">Pagos / recebidos</h3><div class="lista">${x.pagos.map(itemLanc).join('')}</div>` : ''}${!x.pend.length && !x.pagos.length ? vazio('Nada neste dia.') : ''}
-          <div class="acoes"><button class="bt bt-pri" id="nd">${ic('mais', 18)} Lançar neste dia</button></div>`,
-          aoAbrir: (cx, fechar) => { ligarPendencias(cx); ligarItensLanc(cx); cx.querySelector('#nd').onclick = () => { fechar(); formLancamento(null, { data: d, pago: false }); }; $$('[data-pagar],[data-lanc],[data-alterna]', cx).forEach(b => b.addEventListener('click', () => setTimeout(fechar, 50))); } });
-      }));
-    }
-    ligarPendencias(ag);
-    $$('[data-m]', c).forEach(b => b.addEventListener('click', () => { modoAgenda = b.dataset.m; A.redesenhar(); }));
-    $('#nova-conta-pagar', c).onclick = () => formLancamento(null, { tipo: 'despesa', pago: false, data: UI.somaDias(h, 1) });
-    $('#nova-conta-receber', c).onclick = () => formLancamento(null, { tipo: 'receita', pago: false, data: UI.somaDias(h, 1) });
-  }
 
   // ====================================================== ORÇAMENTOS
   function orcamentos(c) {
@@ -637,7 +660,13 @@ const Telas = (() => {
         <div class="barra" style="height:12px"><i style="width:${Math.min(100, p * 100)}%;background:${esc(m.cor)}"></i></div>
         <p class="peq" style="margin:10px 0">${p >= 1 ? '🎉 Meta atingida!' : n ? `Guarde <b>${moeda(falta / n)}</b> por mês durante ${n} ${n === 1 ? 'mês' : 'meses'} para chegar lá.` : `Faltam <b>${moeda(falta)}</b>.`}</p>
         <div class="acoes" style="justify-content:flex-start"><button class="bt bt-ouro" data-aporte="${m.id}">${ic('mais', 18)} Guardar</button><button class="bt bt-sec" data-retira="${m.id}">Retirar</button><button class="bt bt-link" data-hist="${m.id}">Histórico</button></div></div>`; };
-    c.innerHTML = `<div class="barra-ferr"><button class="bt bt-pri" id="n-meta">${ic('mais', 18)} Nova meta</button><span class="sub peq">Total guardado em metas: <b class="num">${moeda(A.soma(db.aportes))}</b></span></div>
+    const guardado = A.guardadoMetas(), emContas = A.soma(db.contas.filter(k => k.ativa).map(k => ({ valor: A.saldoConta(k) })));
+    c.innerHTML = `<div class="barra-ferr"><button class="bt bt-pri" id="n-meta">${ic('mais', 18)} Nova meta ou investimento</button></div>
+      <div class="grade g-3" style="margin-bottom:14px">
+        <div class="painel indicador topo-receita"><div class="rot">${ic('cofre', 16)} Guardado em metas e investimentos</div><div class="val num">${moeda(guardado)}</div><div class="det">É seu: é um bem (ativo), só está separado</div></div>
+        <div class="painel indicador"><div class="rot">Disponível nas contas</div><div class="val num">${moeda(emContas)}</div><div class="det">Saldo para o dia a dia</div></div>
+        <div class="painel indicador"><div class="rot">Patrimônio (contas + guardado)</div><div class="val num">${moeda(emContas + guardado)}</div><div class="det">Guardar não diminui o patrimônio</div></div></div>
+      <p class="peq sub" style="margin:0 0 14px">Ao <b>guardar</b>, o dinheiro sai do saldo da conta e vai para a reserva da meta — não é despesa. Ao <b>retirar</b>, ele volta para a conta. Rendimentos entram sem sair de nenhuma conta.</p>
       <div class="grade g-3">${ativas.map(card).join('') || `<div class="painel">${vazio('Nenhuma meta ainda.', '<br>Reserva de emergência, viagem, carro, aposentadoria…')}</div>`}</div>
       ${feitas.length ? `<h3 style="margin:22px 0 12px">Concluídas</h3><div class="grade g-3">${feitas.map(card).join('')}</div>` : ''}`;
     $('#n-meta', c).onclick = () => formMeta();
@@ -645,24 +674,23 @@ const Telas = (() => {
     $$('[data-aporte]', c).forEach(b => b.onclick = () => formAporte(A.porId('metas', b.dataset.aporte), 1));
     $$('[data-retira]', c).forEach(b => b.onclick = () => formAporte(A.porId('metas', b.dataset.retira), -1));
     $$('[data-hist]', c).forEach(b => b.onclick = () => { const m = A.porId('metas', b.dataset.hist), ls = db.aportes.filter(a => a.meta_id === m.id).sort((a, b) => b.data.localeCompare(a.data));
-      janela({ titulo: 'Histórico — ' + m.nome, corpo: ls.length ? `<div class="lista">${ls.map(a => `<div class="item"><span class="meio"><b>${a.valor > 0 ? 'Guardado' : 'Retirado'}</b><small>${UI.dataBR(a.data)}${a.obs ? ' · ' + esc(a.obs) : ''}</small></span><span class="dir"><b class="num ${a.valor > 0 ? 'pos' : 'neg'}">${moeda(a.valor)}</b></span><button class="bt bt-icone" data-rm-ap="${a.id}" aria-label="Excluir">${ic('lixo', 16)}</button></div>`).join('')}</div>` : vazio('Nenhuma movimentação.'),
+      janela({ titulo: 'Histórico — ' + m.nome, corpo: ls.length ? `<div class="lista">${ls.map(a => `<div class="item"><span class="meio"><b>${a.valor > 0 ? 'Guardado' : 'Retirado'}</b><small>${UI.dataBR(a.data)} · ${a.conta_id ? (a.valor > 0 ? 'saiu de ' : 'voltou para ') + esc(A.porId('contas', a.conta_id)?.nome || 'conta') : 'sem conta'}${a.obs ? ' · ' + esc(a.obs) : ''}</small></span><span class="dir"><b class="num ${a.valor > 0 ? 'pos' : 'neg'}">${moeda(a.valor)}</b></span><button class="bt bt-icone" data-rm-ap="${a.id}" aria-label="Excluir">${ic('lixo', 16)}</button></div>`).join('')}</div>` : vazio('Nenhuma movimentação.'),
         aoAbrir: (cx, fechar) => $$('[data-rm-ap]', cx).forEach(x => x.onclick = async () => { if (await confirmar('Excluir', 'Excluir esta movimentação da meta?', { ok: 'Excluir', perigo: true })) { await tratar(() => Dados.excluir('aportes', x.dataset.rmAp), 'Excluído.'); fechar(); } }) }); });
   }
 
   function formMeta(m = null) {
     const novo = !m; m = m || { cor: '#E2A93B', icone: '🎯' };
-    const ICONES = ['🎯', '🛟', '✈️', '🚗', '🏠', '🎓', '💍', '👶', '🏖️', '💻', '🏦', '🧓'];
     janela({ titulo: novo ? 'Nova meta' : 'Editar meta', corpo: `<form novalidate>
       ${campo({ nome: 'nome', rotulo: 'Nome da meta', obrig: true, max: 60, valor: m.nome, attrs: 'placeholder="Ex.: Reserva de emergência"' })}
       <div class="grade-2">${campo({ nome: 'valor_alvo', rotulo: 'Quanto quer juntar (R$)', obrig: true, valor: UI.valorEdit(m.valor_alvo), attrs: 'inputmode="numeric"' })}
       ${campo({ nome: 'prazo', rotulo: 'Até quando', tipo: 'date', valor: m.prazo, attrs: `min="${UI.hoje()}"` })}</div>
-      <div class="campo"><span>Ícone</span><div class="cores">${ICONES.map(i => `<button type="button" data-ico="${i}" class="${i === m.icone ? 'ativo' : ''}" style="background:var(--superficie-2);font-size:16px">${i}</button>`).join('')}</div><input type="hidden" name="icone" value="${esc(m.icone)}"></div>
+      ${UI.seletorIcone(m.icone)}
       ${seletorCor(m.cor)}
       ${novo ? campo({ nome: 'inicial', rotulo: 'Já tenho guardado (R$)', valor: '', attrs: 'inputmode="numeric" placeholder="0,00"' }) : `<label class="check"><input type="checkbox" name="concluida" ${m.concluida ? 'checked' : ''}> <span>Meta concluída</span></label>`}
       <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="ex" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button>`}<button class="bt bt-pri">Salvar</button></div></form>`,
       aoAbrir: (cx, fechar) => {
         const f = cx.querySelector('form'); ligarCores(f);
-        f.querySelectorAll('[data-ico]').forEach(b => b.onclick = () => { f.querySelectorAll('[data-ico]').forEach(x => x.classList.remove('ativo')); b.classList.add('ativo'); f.icone.value = b.dataset.ico; });
+        UI.ligarIcones(f);
         const v = ligarForm(f, { valor_alvo: valorRegra(1), prazo: { valida: x => !V.data(x) ? 'Data inválida.' : novo && x < UI.hoje() ? 'O prazo precisa ser no futuro.' : '' }, inicial: { valida: x => isNaN(V.valor(x)) ? 'Valor inválido.' : '' } });
         f.addEventListener('submit', async e => {
           e.preventDefault(); if (!v.validar()) return; const d = v.valores();
@@ -681,7 +709,8 @@ const Telas = (() => {
   function formAporte(m, sinal) {
     janela({ titulo: (sinal > 0 ? 'Guardar em: ' : 'Retirar de: ') + m.nome, corpo: `<form novalidate>
       <div class="grade-2">${campo({ nome: 'valor', rotulo: 'Valor (R$)', obrig: true, attrs: 'inputmode="numeric" placeholder="0,00"' })}${campo({ nome: 'data', rotulo: 'Data', tipo: 'date', obrig: true, valor: UI.hoje() })}</div>
-      ${campo({ nome: 'conta', rotulo: sinal > 0 ? 'Tirar o dinheiro da conta' : 'Devolver para a conta', tipo: 'select', valor: '', opcoes: [['', 'Só registrar na meta (não mexer em conta)'], ...db.contas.filter(x => x.ativa).map(x => [x.id, x.nome])] })}
+      ${campo({ nome: 'conta', rotulo: sinal > 0 ? 'De onde sai o dinheiro' : 'Para onde volta o dinheiro', tipo: 'select', valor: db.contas.find(x => x.ativa)?.id || '', opcoes: [...db.contas.filter(x => x.ativa).map(x => [x.id, (sinal > 0 ? 'Sai da conta ' : 'Volta para a conta ') + x.nome]), ['', sinal > 0 ? 'Rendimento ou dinheiro de fora (não sai de nenhuma conta)' : 'Não volta para nenhuma conta (gastei direto)']] })}
+      <p class="peq sub nat-info">${ic('cofre', 16)} ${sinal > 0 ? 'Isso <b>não é uma despesa</b>: o dinheiro continua sendo seu. Ele só sai do saldo da conta e passa a ficar guardado na meta (seu patrimônio não muda).' : 'O valor sai da meta e volta para o saldo da conta escolhida. Não conta como receita.'}</p>
       ${campo({ nome: 'obs', rotulo: 'Observação', max: 200 })}
       <div class="acoes"><button class="bt ${sinal > 0 ? 'bt-ouro' : 'bt-pri'}">${sinal > 0 ? 'Guardar' : 'Retirar'}</button></div></form>`,
       aoAbrir: (cx, fechar) => {
@@ -689,13 +718,8 @@ const Telas = (() => {
         f.addEventListener('submit', async e => {
           e.preventDefault(); if (!v.validar()) return; const d = v.valores(), val = V.valor(d.valor);
           if (sinal < 0 && val > acumuladoMeta(m)) { v.erro('valor', 'Valor maior que o guardado na meta.'); return; }
-          const catInv = db.categorias.find(k => k.tipo === 'despesa' && /invest/i.test(k.nome));
-          const ok = await tratar(async () => {
-            await Dados.inserir('aportes', { meta_id: m.id, valor: sinal * val, data: d.data, obs: d.obs || null });
-            if (d.conta) await Dados.inserir('lancamentos', sinal > 0
-              ? { tipo: 'despesa', descricao: 'Meta: ' + m.nome, valor: val, data: d.data, conta_id: d.conta, categoria_id: catInv?.id || null, pago: true, data_pagamento: d.data }
-              : { tipo: 'receita', descricao: 'Resgate da meta: ' + m.nome, valor: val, data: d.data, conta_id: d.conta, pago: true, data_pagamento: d.data });
-          }, sinal > 0 ? 'Valor guardado! 💪' : 'Retirada registrada.');
+          const ok = await tratar(() => Dados.inserir('aportes', { meta_id: m.id, valor: sinal * val, data: d.data, obs: d.obs || null, conta_id: d.conta || null }),
+            sinal > 0 ? 'Valor guardado! 💪' : 'Retirada registrada.');
           if (ok) { fechar(); if (sinal > 0 && acumuladoMeta(m) >= m.valor_alvo) { UI.confete(140); aviso(`🎉 Parabéns! Você atingiu a meta “${m.nome}”!`, 'ok'); } }
         });
       } });
@@ -791,15 +815,18 @@ const Telas = (() => {
       const form = (k = null) => {
         const novo = !k; k = k || { tipo: 'despesa', cor: '#5E6B75', icone: '📦', grupo: 'estilo', ativa: true };
         janela({ titulo: novo ? 'Nova categoria' : 'Editar categoria', corpo: `<form novalidate>
-          <div class="grade-2">${campo({ nome: 'nome', rotulo: 'Nome', obrig: true, max: 40, valor: k.nome })}${campo({ nome: 'icone', rotulo: 'Emoji', max: 8, valor: k.icone, ajuda: 'Um emoji, ex.: 🐶' })}</div>
+          ${campo({ nome: 'nome', rotulo: 'Nome', obrig: true, max: 40, valor: k.nome })}
+          ${UI.seletorIcone(k.icone)}
           <div class="grade-2">${campo({ nome: 'tipo', rotulo: 'Tipo', tipo: 'select', valor: k.tipo, opcoes: [['despesa', 'Despesa'], ['receita', 'Receita']], attrs: novo ? '' : 'disabled' })}
           ${campo({ nome: 'grupo', rotulo: 'Grupo (regra 50-30-20)', tipo: 'select', valor: k.grupo || '', opcoes: [['', '—'], ...Object.entries(GRUPOS)] })}</div>
-          ${campo({ nome: 'natureza', rotulo: 'Tipo de custo', tipo: 'select', valor: k.natureza || 'variavel', opcoes: [['fixo', 'Fixo — se repete todo mês (aluguel, escola, plano)'], ['variavel', 'Variável — muda conforme o uso (mercado, lazer)']] })}
+          ${campo({ nome: 'natureza', rotulo: 'Tipo de custo', tipo: 'select', obrig: true, ajuda: 'Vale para todos os lançamentos desta categoria.', valor: k.natureza || 'variavel', opcoes: [['fixo', 'Fixo — se repete todo mês (aluguel, escola, plano)'], ['variavel', 'Variável — muda conforme o uso (mercado, lazer)']] })}
           ${seletorCor(k.cor)}${novo ? '' : `<label class="check"><input type="checkbox" name="ativa" ${k.ativa ? 'checked' : ''}> <span>Categoria ativa</span></label>`}
           <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="ex" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button>`}<button class="bt bt-pri">Salvar</button></div></form>`,
           aoAbrir: (cx, fechar) => {
-            const f = cx.querySelector('form'); ligarCores(f);
-            const v = ligarForm(f, { nome: { valida: x => db.categorias.some(o => o.id !== k.id && o.tipo === (f.tipo.value || k.tipo) && o.nome.toLowerCase() === x.trim().toLowerCase()) ? 'Já existe uma categoria com esse nome.' : '' }, icone: { valida: x => [...x].length > 2 ? 'Use só um emoji.' : '' } });
+            const f = cx.querySelector('form'); ligarCores(f); UI.ligarIcones(f);
+            const natVis = () => f.querySelector('[data-campo="natureza"]').classList.toggle('oculto', (f.tipo.value || k.tipo) !== 'despesa');
+            f.tipo.addEventListener('change', natVis); natVis();
+            const v = ligarForm(f, { nome: { valida: x => db.categorias.some(o => o.id !== k.id && o.tipo === (f.tipo.value || k.tipo) && o.nome.toLowerCase() === x.trim().toLowerCase()) ? 'Já existe uma categoria com esse nome.' : '' }, icone: { valida: x => [...x].length > 8 ? 'Escolha um único ícone.' : '' } });
             f.addEventListener('submit', async e => { e.preventDefault(); if (!v.validar()) return; const d = v.valores();
               const tipo = novo ? d.tipo : k.tipo;
               const dados = { nome: d.nome, icone: d.icone || null, grupo: tipo === 'despesa' ? (d.grupo || null) : null, natureza: d.natureza || null, cor: d.cor, ...(novo ? { tipo } : { ativa: d.ativa }) };
@@ -833,6 +860,19 @@ const Telas = (() => {
             });
             const pixInfo = () => { const p = V.pix(fm.chave_pix.value); fm.querySelector('[data-campo="chave_pix"] .ajuda').textContent = p.tipo ? `Chave do tipo ${p.tipo}.` : 'CPF, CNPJ, e-mail, celular (+55…) ou chave aleatória.'; };
             fm.chave_pix.addEventListener('input', pixInfo); pixInfo();
+            // CNPJ válido: busca o nome da empresa e o contato na base pública da Receita (BrasilAPI) e preenche o que estiver vazio
+            let ultimoCnpj = '';
+            fm.documento.addEventListener('input', async () => {
+              const d = V.dig(fm.documento.value); if (d.length !== 14 || !V.cnpj(d) || d === ultimoCnpj) return; ultimoCnpj = d;
+              const aj = document.createElement('small'); aj.className = 'ajuda cnpj-busca'; aj.textContent = 'Buscando os dados da empresa…';
+              fm.querySelector('[data-campo="documento"]')?.querySelector('.cnpj-busca')?.remove(); fm.querySelector('[data-campo="documento"]')?.append(aj);
+              const r = await Listas.cnpj(d);
+              if (!r) { aj.textContent = navigator.onLine ? 'Não encontrei esse CNPJ na Receita. Preencha à mão.' : 'Sem internet: preencha à mão.'; return; }
+              if (!fm.nome.value.trim()) fm.nome.value = (r.fantasia && !/^(matriz|sede|filial|dire[cç][aã]o|escrit[oó]rio)/i.test(r.fantasia) ? r.fantasia : r.nome).slice(0, 120);
+              if (!fm.email.value.trim() && r.email && V.email(r.email)) fm.email.value = r.email;
+              if (!fm.telefone.value.trim() && r.telefone && V.telefone(r.telefone)) fm.telefone.value = V.fmt.telefone(r.telefone);
+              aj.textContent = `✓ ${r.nome}${r.situacao ? ' · ' + r.situacao : ''}`;
+            });
             fm.addEventListener('submit', async e => { e.preventDefault(); if (!v.validar()) return; const d = v.valores();
               const dados = { nome: d.nome, documento: V.dig(d.documento) || null, email: d.email ? d.email.toLowerCase() : null, telefone: V.dig(d.telefone) || null, chave_pix: d.chave_pix ? V.pix(d.chave_pix).valor : null, obs: d.obs || null };
               if (await tratar(() => novo ? Dados.inserir('favorecidos', dados) : Dados.atualizar('favorecidos', f.id, dados), 'Favorecido salvo.')) fechar(); });
@@ -969,7 +1009,7 @@ const Telas = (() => {
       const melhor = vp < av ? 'parcelado' : 'à vista';
       $('#r3', c).innerHTML = `<div class="dica ${melhor === 'à vista' ? '' : 'alerta'}"><span>💡</span><span>Vale mais a pena <b>${melhor}</b>. Parcelado você paga ${moeda(p * n)} (${UI.pct(p * n / av - 1)} a mais), o que equivale a juros de <b>${(lo * 100).toFixed(2).replace('.', ',')}% ao mês</b>. Deixando o dinheiro rendendo, as parcelas “custam” hoje ${moeda(vp)}.</span></div>`; };
     const ant = A.mesesAte(UI.hoje().slice(0, 7), 4).slice(0, 3), media = ant.map(A.resumoMes).reduce((s, x) => s + x.despesas, 0) / 3;
-    const tem = A.contasAtivas().filter(k => ['poupanca', 'investimento'].includes(k.tipo)).reduce((s, k) => s + A.saldoConta(k, UI.hoje()), 0);
+    const tem = A.contasAtivas().filter(k => ['poupanca', 'investimento'].includes(k.tipo)).reduce((s, k) => s + A.saldoConta(k, UI.hoje()), 0) + A.guardadoMetas();
     $('#r4', c).innerHTML = media ? `<div class="grade g-3"><div><small class="sub">Despesa média/mês</small><div class="num"><b>${moeda(media)}</b></div></div><div><small class="sub">Ideal (6 meses)</small><div class="num"><b>${moeda(media * 6)}</b></div></div><div><small class="sub">Você tem</small><div class="num ${tem >= media * 6 ? 'pos' : 'neg'}"><b>${moeda(tem)}</b></div></div></div>
       <div class="barra" style="height:12px;margin-top:12px"><i style="width:${Math.min(100, tem / (media * 6) * 100)}%;background:var(--ouro)"></i></div><p class="peq sub">Conta só o saldo de contas do tipo Poupança e Investimento.</p>` : vazio('Lance suas despesas para calcular.');
   }
@@ -1197,5 +1237,5 @@ const Telas = (() => {
     } catch (e) { box.innerHTML = `<div class="painel">${vazio('Não foi possível carregar.', esc(e.message || String(e)))}</div>`; }
   }
 
-  return { painel, lancamentos, contas, agenda, orcamentos, metas, relatorios, cadastros, importar, simuladores, perfil, formLancamento, admin };
+  return { painel, pagar, receber, contas, orcamentos, metas, relatorios, cadastros, importar, simuladores, perfil, formLancamento, novaDespesa, novaReceita, formTransferencia, admin };
 })();

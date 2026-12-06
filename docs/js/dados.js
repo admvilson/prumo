@@ -44,7 +44,7 @@ const Dados = (() => {
 
   function semente(uid) {
     const agora = new Date().toISOString();
-    const FIXOS = ['Salário', 'Moradia', 'Saúde', 'Educação', 'Contas da casa', 'Assinaturas', 'Investimentos', 'Dívidas e juros'];
+    const FIXOS = ['Salário', 'Moradia', 'Saúde', 'Educação', 'Contas da casa', 'Assinaturas', 'Dívidas e juros'];
     const cat = (nome, tipo, grupo, cor, icone) => ({ id: uuid(), user_id: uid, nome, tipo, grupo, natureza: FIXOS.includes(nome) ? 'fixo' : 'variavel', cor, icone, ativa: true, criado_em: agora });
     const categorias = [
       cat('Salário', 'receita', null, '#1E9E6A', '💼'), cat('Renda extra', 'receita', null, '#2BB3A3', '✨'),
@@ -54,7 +54,7 @@ const Dados = (() => {
       cat('Educação', 'despesa', 'essencial', '#6B5BD2', '📚'), cat('Contas da casa', 'despesa', 'essencial', '#2B8FB3', '💡'),
       cat('Restaurantes', 'despesa', 'estilo', '#E8833A', '🍽️'), cat('Lazer', 'despesa', 'estilo', '#D04E8A', '🎉'),
       cat('Compras', 'despesa', 'estilo', '#A2664A', '🛍️'), cat('Assinaturas', 'despesa', 'estilo', '#5E6B75', '📺'),
-      cat('Cuidados pessoais', 'despesa', 'estilo', '#C9A227', '💇'), cat('Investimentos', 'despesa', 'futuro', '#E2A93B', '🏦'),
+      cat('Cuidados pessoais', 'despesa', 'estilo', '#C9A227', '💇'),
       cat('Dívidas e juros', 'despesa', 'essencial', '#8C2F39', '⚠️'), cat('Outras despesas', 'despesa', 'estilo', '#7A8B94', '📦'),
     ];
     return { categorias, contas: [{ id: uuid(), user_id: uid, nome: 'Carteira', tipo: 'carteira', banco: null, saldo_inicial: 0, cor: '#E2A93B', ativa: true, criado_em: agora }],
@@ -121,11 +121,66 @@ const Dados = (() => {
     d.auditoria.length = Math.min(d.auditoria.length, 300);
   }
 
+  // =================== SEM INTERNET ===================
+  // Uma cópia dos dados fica neste aparelho. Sem internet, as alterações entram numa fila
+  // e são enviadas ao banco sozinhas assim que a conexão volta.
+  const ehRede = e => /fetch|network|Failed|Load failed|NetworkError|timeout|ERR_INTERNET|offline/i.test(String(e?.message || e || ''));
+  const K = { ultimo: 'prumo_ultimo', cache: u => 'prumo_cache_' + u, fila: u => 'prumo_fila_' + u, sit: u => 'prumo_sit_' + u };
+  const off = { uid: null, fila: [], semRede: false, sincronizando: false, ultimaSync: null, erros: 0 };
+  const lerJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const avisarEstado = () => dispatchEvent(new CustomEvent('prumo-estado', { detail: estadoSync() }));
+  function estadoSync() { return { nuvem, online: navigator.onLine && !off.semRede, pendentes: off.fila.length, sincronizando: off.sincronizando, ultimaSync: off.ultimaSync }; }
+  function usarUid(uid) { off.uid = uid; off.fila = (uid && lerJSON(K.fila(uid))) || []; }
+  const gravarFila = () => { if (off.uid) localStorage.setItem(K.fila(off.uid), JSON.stringify(off.fila)); avisarEstado(); };
+  let tCache = null;
+  function guardarCache() {
+    if (!nuvem || !off.uid || !db.perfil) return;
+    clearTimeout(tCache);
+    tCache = setTimeout(() => { try { localStorage.setItem(K.cache(off.uid), JSON.stringify({ em: Date.now(), perfil: db.perfil, ...Object.fromEntries(TABELAS.map(t => [t, db[t]])) })); localStorage.setItem(K.ultimo, off.uid); } catch { } }, 300);
+  }
+  function semConexao() { if (!off.semRede) { off.semRede = true; avisarEstado(); } }
+  function comConexao() { if (off.semRede) { off.semRede = false; avisarEstado(); } }
+  const pareceOffline = () => !navigator.onLine || off.semRede;
+
+  // Repete no banco o que foi feito sem internet, na mesma ordem
+  async function sincronizar(recarregar = true) {
+    if (!nuvem || off.sincronizando || !off.fila.length || !navigator.onLine) return false;
+    off.sincronizando = true; avisarEstado();
+    let enviados = 0;
+    try {
+      while (off.fila.length) {
+        const op = off.fila[0];
+        try {
+          let r;
+          if (op.op === 'ins') r = await sb.from(op.t).insert(op.linhas);
+          else if (op.op === 'upd') r = await sb.from(op.t).update(op.campos).in('id', op.ids);
+          else r = await sb.from(op.t).delete().in('id', op.ids);
+          if (r.error) { if (ehRede(r.error)) { semConexao(); break; } off.erros++; console.warn('Prumo: alteração recusada pelo banco', r.error.message); }
+        } catch (e) { if (ehRede(e)) { semConexao(); break; } off.erros++; }
+        off.fila.shift(); enviados++; gravarFila();
+      }
+    } finally { off.sincronizando = false; }
+    if (!off.fila.length) { comConexao(); off.ultimaSync = new Date(); }
+    avisarEstado();
+    if (enviados && recarregar) { try { await carregar(); } catch { } dispatchEvent(new CustomEvent('prumo-sincronizou', { detail: { enviados, erros: off.erros } })); off.erros = 0; }
+    return enviados > 0;
+  }
+  addEventListener('online', () => { off.semRede = false; avisarEstado(); sincronizar(true); });
+  addEventListener('offline', () => avisarEstado());
+  setInterval(() => { if (off.fila.length && navigator.onLine) sincronizar(true); }, 30e3);   // tenta de novo de tempos em tempos
+
   // =================== AUTENTICAÇÃO ===================
   async function sessaoAtual() {
     if (nuvem) {
-      const { data } = await sb.auth.getSession();
-      if (!data.session) return null;
+      let data = null;
+      try { ({ data } = await sb.auth.getSession()); } catch { }
+      if (!data?.session) {
+        const ult = localStorage.getItem(K.ultimo);   // sem internet: abre com a cópia guardada neste aparelho
+        if (pareceOffline() && ult && lerJSON(K.cache(ult))) { usarUid(ult); off.semRede = true; return { uid: ult, offline: true }; }
+        return null;
+      }
+      usarUid(data.session.user.id);
+      if (pareceOffline()) return { uid: data.session.user.id, offline: true };
       const aal = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (aal.data && aal.data.nextLevel === 'aal2' && aal.data.currentLevel !== 'aal2') return { precisaMfa: true };
       return { uid: data.session.user.id };
@@ -142,6 +197,7 @@ const Dados = (() => {
       if (!data.ok) return data;
       const r = await sb.auth.signInWithPassword({ email: data.email, password: senha });
       if (r.error) return { ok: false, erro: msgErro(r.error) };
+      usarUid(r.data.user.id);
       const aal = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (aal.data && aal.data.nextLevel === 'aal2' && aal.data.currentLevel !== 'aal2') return { ok: true, mfa: true };
       sb.rpc('registrar_evento', { p_acao: 'Entrada no sistema' });
@@ -190,6 +246,7 @@ const Dados = (() => {
       const { data, error } = await sb.auth.signUp({ email, password: p.senha, options: { data: { app: 'prumo', nome: p.nome.trim(), cpf, telefone, nascimento: p.nascimento, ...(codigo ? { codigo } : {}) } } });
       if (error) return { ok: false, erro: /Database error/i.test(error.message) ? (codigo ? 'Não foi possível criar a conta: o código já foi usado, ou CPF/e-mail já estão cadastrados.' : 'Não foi possível criar a conta: CPF ou e-mail já cadastrado.') : msgErro(error) };
       if (!data.session) return { ok: false, erro: 'Conta criada, mas o banco pede confirmação por e-mail. Avise o administrador.' };
+      usarUid(data.session.user.id);
       const c = await sb.rpc('gerar_codigo_recuperacao');
       return { ok: true, codigo: c.data };
     }
@@ -214,7 +271,14 @@ const Dados = (() => {
 
   // ---------- Situação do acesso e pagamento ----------
   async function situacao() {
-    if (nuvem) { const { data, error } = await sb.rpc('minha_situacao'); if (error) throw new Error(msgErro(error)); return data; }
+    if (nuvem) {
+      const guardada = () => { const s = off.uid && lerJSON(K.sit(off.uid)); return s ? { ...s, offline: true } : null; };
+      if (pareceOffline() && guardada()) return guardada();
+      let r; try { r = await sb.rpc('minha_situacao'); } catch (e) { r = { error: e }; }
+      if (r.error) { if (ehRede(r.error) && guardada()) { semConexao(); return guardada(); } throw new Error(msgErro(r.error)); }
+      if (off.uid && r.data) localStorage.setItem(K.sit(off.uid), JSON.stringify(r.data));
+      return r.data;
+    }
     const s = demo.ler(), p = s.dados[s.sessao]?.perfil; if (!p) return null;
     const pg = [...s.pagamentos].reverse().find(x => x.user_id === p.id && ['aguardando', 'informado'].includes(x.status));
     return { status: p.status, acesso_ate: p.acesso_ate, admin: p.admin, liberado: p.status === 'ativo' && (!p.acesso_ate || p.acesso_ate >= hoje()),
@@ -346,7 +410,14 @@ const Dados = (() => {
   }
 
   async function sair(motivo = 'Saída do sistema') {
-    if (nuvem) { try { await sb.rpc('registrar_evento', { p_acao: motivo }); } catch { } await sb.auth.signOut(); }
+    if (nuvem) {
+      if (!pareceOffline()) { try { await sb.rpc('registrar_evento', { p_acao: motivo }); } catch { } }
+      try { await sb.auth.signOut({ scope: pareceOffline() ? 'local' : 'global' }); } catch { try { await sb.auth.signOut({ scope: 'local' }); } catch { } }
+      // a cópia dos dados sai do aparelho; a fila de alterações não enviadas fica guardada até a próxima entrada
+      clearTimeout(tCache);
+      if (off.uid) { localStorage.removeItem(K.cache(off.uid)); localStorage.removeItem(K.sit(off.uid)); }
+      localStorage.removeItem(K.ultimo); off.uid = null; off.fila = [];
+    }
     else { const s = demo.ler(); if (s.sessao) demoAudit(s, s.sessao, motivo); s.sessao = null; demo.gravar(s); }
     db.perfil = null; TABELAS.forEach(t => (db[t] = []));
   }
@@ -387,13 +458,29 @@ const Dados = (() => {
     return linhas;
   }
 
+  function aplicarCache() {
+    const c = off.uid && lerJSON(K.cache(off.uid));
+    if (!c) return false;
+    db.perfil = c.perfil; TABELAS.forEach(t => (db[t] = c[t] || []));
+    return true;
+  }
   async function carregar() {
     if (nuvem) {
-      const [perfil, ...resto] = await Promise.all([
-        sb.from('perfis').select('*').single().then(r => { if (r.error) throw new Error(msgErro(r.error)); return r.data; }),
-        ...TABELAS.map(tudo),
-      ]);
-      db.perfil = perfil; TABELAS.forEach((t, i) => (db[t] = resto[i]));
+      if (off.fila.length && navigator.onLine) await sincronizar(false);   // envia primeiro o que ficou pendente
+      if (pareceOffline() && aplicarCache()) { semConexao(); return db; }
+      try {
+        const [perfil, ...resto] = await Promise.all([
+          sb.from('perfis').select('*').single().then(r => { if (r.error) throw new Error(r.error.message); return r.data; }),
+          ...TABELAS.map(tudo),
+        ]);
+        db.perfil = perfil; TABELAS.forEach((t, i) => (db[t] = resto[i]));
+        // o que ainda está na fila (não chegou ao banco) continua valendo na tela
+        off.fila.forEach(aplicarLocal);
+        comConexao(); guardarCache();
+      } catch (e) {
+        if (ehRede(e) && aplicarCache()) { semConexao(); return db; }
+        throw new Error(msgErro(e));
+      }
     } else {
       const s = demo.ler(), d = s.dados[s.sessao];
       if (!d) throw new Error('Sessão inválida');
@@ -411,16 +498,46 @@ const Dados = (() => {
     const r = fn(d, s); demo.gravar(s); return r;
   }
 
+  // Aplica uma alteração só neste aparelho (usado sem internet e para a fila)
+  function aplicarLocal(op) {
+    if (op.op === 'ins') { op.linhas.forEach(n => { if (!db[op.t].some(x => x.id === n.id)) db[op.t].push(normaliza({ ...n })); }); }
+    else if (op.op === 'upd') db[op.t] = db[op.t].map(x => op.ids.includes(x.id) ? normaliza({ ...x, ...op.campos, ...(op.t === 'lancamentos' ? { atualizado_em: new Date().toISOString() } : {}) }) : x);
+    else {
+      const ids = op.ids;
+      db[op.t] = db[op.t].filter(x => !ids.includes(x.id));
+      if (op.t === 'contas') { db.lancamentos = db.lancamentos.filter(l => !ids.includes(l.conta_id) && !ids.includes(l.conta_destino_id)); db.cartoes.forEach(c => { if (ids.includes(c.conta_id)) c.conta_id = null; }); db.aportes.forEach(a => { if (ids.includes(a.conta_id)) a.conta_id = null; }); }
+      if (op.t === 'cartoes') db.lancamentos = db.lancamentos.filter(l => !ids.includes(l.cartao_id));
+      if (op.t === 'categorias') { db.lancamentos.forEach(l => { if (ids.includes(l.categoria_id)) l.categoria_id = null; }); db.orcamentos = db.orcamentos.filter(o => !ids.includes(o.categoria_id)); }
+      if (op.t === 'favorecidos') db.lancamentos.forEach(l => { if (ids.includes(l.favorecido_id)) l.favorecido_id = null; });
+      if (op.t === 'metas') db.aportes = db.aportes.filter(a => !ids.includes(a.meta_id));
+    }
+  }
+  function naFila(op) {
+    aplicarLocal(op); off.fila.push(op); gravarFila(); guardarCache(); semConexao();
+  }
+
   async function inserir(tabela, objs) {
     const lista = (Array.isArray(objs) ? objs : [objs]).map(o => ({ ...o }));
     if (nuvem) {
+      if (off.fila.length && navigator.onLine) await sincronizar(false);
+      // o id é criado aqui mesmo, para funcionar igual com ou sem internet
+      const agora = new Date().toISOString();
+      lista.forEach(o => { o.id ||= uuid(); });
+      const offline = () => { const linhas = lista.map(o => ({ user_id: db.perfil.id, criado_em: agora, ...(tabela === 'lancamentos' ? { atualizado_em: agora, tags: [], pago: false } : {}), ...o }));
+        naFila({ op: 'ins', t: tabela, linhas }); return linhas.map(l => db[tabela].find(x => x.id === l.id)); };
+      if (pareceOffline() && off.fila.length) return offline();
       const saida = [];
-      for (let i = 0; i < lista.length; i += 500) {
-        const { data, error } = await sb.from(tabela).insert(lista.slice(i, i + 500)).select();
-        if (error) throw new Error(msgErro(error));
-        saida.push(...data.map(normaliza));
+      try {
+        for (let i = 0; i < lista.length; i += 500) {
+          const { data, error } = await sb.from(tabela).insert(lista.slice(i, i + 500)).select();
+          if (error) throw error;
+          saida.push(...data.map(normaliza));
+        }
+      } catch (e) {
+        if (ehRede(e) && !saida.length) return offline();
+        throw new Error(msgErro(e));
       }
-      db[tabela].push(...saida); return saida;
+      comConexao(); db[tabela].push(...saida); guardarCache(); return saida;
     }
     return demoMexer((d, s) => {
       const agora = new Date().toISOString();
@@ -435,12 +552,21 @@ const Dados = (() => {
     ids = Array.isArray(ids) ? ids : [ids];
     if (!ids.length) return;
     if (nuvem) {
-      for (let i = 0; i < ids.length; i += 200) {
-        const { data, error } = await sb.from(tabela).update(campos).in('id', ids.slice(i, i + 200)).select();
-        if (error) throw new Error(msgErro(error));
-        data.forEach(n => { const k = db[tabela].findIndex(x => x.id === n.id); if (k >= 0) db[tabela][k] = normaliza(n); });
+      if (off.fila.length && navigator.onLine) await sincronizar(false);
+      if (pareceOffline() && off.fila.length) return naFila({ op: 'upd', t: tabela, ids, campos });
+      let feitos = 0;
+      try {
+        for (let i = 0; i < ids.length; i += 200) {
+          const { data, error } = await sb.from(tabela).update(campos).in('id', ids.slice(i, i + 200)).select();
+          if (error) throw error;
+          data.forEach(n => { const k = db[tabela].findIndex(x => x.id === n.id); if (k >= 0) db[tabela][k] = normaliza(n); });
+          feitos += 200;
+        }
+      } catch (e) {
+        if (ehRede(e)) return naFila({ op: 'upd', t: tabela, ids: ids.slice(feitos), campos });
+        throw new Error(msgErro(e));
       }
-      return;
+      comConexao(); guardarCache(); return;
     }
     demoMexer((d, s) => {
       d[tabela].forEach((x, k) => { if (ids.includes(x.id)) { d[tabela][k] = normaliza({ ...x, ...campos, ...(tabela === 'lancamentos' ? { atualizado_em: new Date().toISOString() } : {}) }); demoAudit(s, s.sessao, 'Alteração', tabela, x.id); } });
@@ -452,20 +578,30 @@ const Dados = (() => {
     ids = Array.isArray(ids) ? ids : [ids];
     if (!ids.length) return;
     if (nuvem) {
-      for (let i = 0; i < ids.length; i += 200) {
-        const { error } = await sb.from(tabela).delete().in('id', ids.slice(i, i + 200));
-        if (error) throw new Error(msgErro(error));
+      if (off.fila.length && navigator.onLine) await sincronizar(false);
+      if (pareceOffline() && off.fila.length) return naFila({ op: 'del', t: tabela, ids });
+      let feitos = 0;
+      try {
+        for (let i = 0; i < ids.length; i += 200) {
+          const { error } = await sb.from(tabela).delete().in('id', ids.slice(i, i + 200));
+          if (error) throw error;
+          feitos += 200;
+        }
+      } catch (e) {
+        if (ehRede(e)) return naFila({ op: 'del', t: tabela, ids: ids.slice(feitos) });
+        throw new Error(msgErro(e));
       }
-      db[tabela] = db[tabela].filter(x => !ids.includes(x.id));
-      if (['contas', 'cartoes', 'categorias', 'metas', 'favorecidos'].includes(tabela)) await carregar(); // efeitos em cascata
-      return;
+      comConexao();
+      aplicarLocal({ op: 'del', t: tabela, ids });
+      if (['contas', 'cartoes', 'categorias', 'metas', 'favorecidos'].includes(tabela)) { try { await carregar(); } catch { } } // efeitos em cascata
+      guardarCache(); return;
     }
     demoMexer((d, s) => {
       d[tabela] = d[tabela].filter(x => !ids.includes(x.id));
       ids.forEach(id => demoAudit(s, s.sessao, 'Exclusão', tabela, id));
       // imita as regras do banco
       if (tabela === 'contas') d.lancamentos = d.lancamentos.filter(l => !ids.includes(l.conta_id) && !ids.includes(l.conta_destino_id));
-      if (tabela === 'contas') d.cartoes.forEach(c => { if (ids.includes(c.conta_id)) c.conta_id = null; });
+      if (tabela === 'contas') { d.cartoes.forEach(c => { if (ids.includes(c.conta_id)) c.conta_id = null; }); d.aportes.forEach(a => { if (ids.includes(a.conta_id)) a.conta_id = null; }); }
       if (tabela === 'cartoes') d.lancamentos = d.lancamentos.filter(l => !ids.includes(l.cartao_id));
       if (tabela === 'categorias') { d.lancamentos.forEach(l => { if (ids.includes(l.categoria_id)) l.categoria_id = null; }); d.orcamentos = d.orcamentos.filter(o => !ids.includes(o.categoria_id)); }
       if (tabela === 'favorecidos') d.lancamentos.forEach(l => { if (ids.includes(l.favorecido_id)) l.favorecido_id = null; });
@@ -483,7 +619,7 @@ const Dados = (() => {
       const { email, ...resto } = campos;
       const { data, error } = await sb.from('perfis').update(resto).eq('id', db.perfil.id).select().single();
       if (error) throw new Error(msgErro(error));
-      db.perfil = { ...data, email: email || data.email }; return;
+      db.perfil = { ...data, email: email || data.email }; guardarCache(); return;
     }
     demoMexer((d, s) => {
       if (campos.email && s.usuarios.some(u => u.email === campos.email && u.id !== s.sessao)) throw new Error('Esse e-mail já está em uso.');
@@ -520,5 +656,5 @@ const Dados = (() => {
   }
 
   return { nuvem, db, sessaoAtual, entrar, verificarMfa, cadastrar, verificarConvite, configPublica, situacao, informarPagamento, renovar, usarCodigo, adm, sair, redefinir, trocarSenha, novoCodigo, temCodigo, mfa,
-    carregar, inserir, atualizar, excluir, salvarPerfil, auditoria, evento, excluirConta, msgErro, uuid, hoje };
+    carregar, inserir, atualizar, excluir, salvarPerfil, auditoria, evento, excluirConta, msgErro, uuid, hoje, estadoSync, sincronizar };
 })();

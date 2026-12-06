@@ -33,8 +33,11 @@ const App = (() => {
       if (l.conta_id === conta.id) s += l.tipo === 'receita' ? l.valor : -l.valor;
       if (l.conta_destino_id === conta.id) s += l.valor;
     }
+    // dinheiro guardado em metas/investimentos sai da conta (e volta no resgate), mas não é despesa
+    for (const a of db.aportes) if (a.conta_id === conta.id && (!ate || a.data <= ate)) s -= a.valor;
     return r2(s);
   }
+  const guardadoMetas = () => soma(db.aportes);
   const contasAtivas = () => db.contas.filter(c => c.ativa);
   const saldoTotal = (ate, pend) => r2(contasAtivas().reduce((s, c) => s + saldoConta(c, ate, pend), 0));
 
@@ -78,11 +81,11 @@ const App = (() => {
     return lista.sort((a, b) => a.data.localeCompare(b.data));
   }
 
-  // Custo fixo ou variável: o do lançamento, senão o da categoria, senão "fixo" para o que se repete todo mês
+  // Custo fixo ou variável: vem do cadastro da categoria (sem categoria: o que se repete todo mês conta como fixo)
   function natureza(l) {
-    if (l.natureza) return l.natureza;
     const c = porId('categorias', l.categoria_id);
     if (c?.natureza) return c.natureza;
+    if (l.natureza) return l.natureza;
     return l.grupo && !l.parcelas ? 'fixo' : 'variavel';
   }
 
@@ -212,7 +215,11 @@ const App = (() => {
   // Decide o que mostrar depois de entrar: aplicativo liberado ou tela de pagamento
   async function continuar() {
     let sit;
-    try { sit = await Dados.situacao(); } catch (e) { await Dados.sair(); return telaLogin(e.message); }
+    try { sit = await Dados.situacao(); }
+    catch (e) {
+      if (!navigator.onLine) return telaLogin('Sem internet. Conecte-se para entrar pela primeira vez neste aparelho.');
+      await Dados.sair(); return telaLogin(e.message);
+    }
     if (!sit || sit.status === 'sem_perfil') { await Dados.sair(); return telaLogin('Esta conta não pertence ao Prumo.'); }
     if (!sit.liberado) return telaPagamento(sit);
     estado.situacao = sit;
@@ -388,39 +395,121 @@ const App = (() => {
 
   // =================== APLICATIVO ===================
   const MENU = [
-    ['painel', 'Painel', 'painel'], ['lancamentos', 'Lançamentos', 'lanc'], ['contas', 'Contas e cartões', 'contas'], ['agenda', 'Contas a pagar', 'agenda'],
-    ['orcamentos', 'Orçamentos', 'orc'], ['metas', 'Metas', 'metas'], ['relatorios', 'Relatórios', 'relat'],
+    ['painel', 'Painel', 'painel'], ['pagar', 'Contas a pagar', 'pagar'], ['receber', 'Contas a receber', 'receber'], ['contas', 'Contas e cartões', 'contas'],
+    ['orcamentos', 'Orçamentos', 'orc'], ['metas', 'Metas e investimentos', 'metas'], ['relatorios', 'Relatórios', 'relat'],
     '-', ['cadastros', 'Categorias e favorecidos', 'cad'], ['importar', 'Importar extrato', 'importar'], ['simuladores', 'Simuladores', 'simul'], ['perfil', 'Perfil e segurança', 'perfil'], ['admin', 'Administração', 'escudo'],
   ];
   const menuVisivel = () => MENU.filter(m => m === '-' || m[0] !== 'admin' || db.perfil?.admin);
-  const NAV_BAIXO = [['painel', 'Painel', 'painel'], ['lancamentos', 'Lançamentos', 'lanc'], ['agenda', 'A pagar', 'agenda'], ['contas', 'Contas', 'contas']];
+  const NAV_BAIXO = [['painel', 'Painel', 'painel'], ['pagar', 'A pagar', 'pagar'], ['receber', 'A receber', 'receber'], ['contas', 'Contas', 'contas']];
+  const ANTIGAS = { lancamentos: 'pagar', agenda: 'pagar' };   // endereços da versão anterior
+
+  // Botão "+" só onde faz sentido lançar algo
+  const FAB = { pagar: ['Nova despesa', 'fab-despesa', () => Telas.novaDespesa()], receber: ['Nova receita', 'fab-receita', () => Telas.novaReceita()],
+    painel: ['Lançar despesa ou receita', '', () => escolherLancamento()] };
+  function escolherLancamento() {
+    janela({ titulo: 'O que você quer lançar?', corpo: `<div class="escolha-lanc">
+      <button class="cartao-lanc despesa" data-q="d"><span class="ico">${ic('pagar', 26)}</span><b>Despesa</b><small>Conta, compra ou pagamento</small></button>
+      <button class="cartao-lanc receita" data-q="r"><span class="ico">${ic('receber', 26)}</span><b>Receita</b><small>Salário, venda ou recebimento</small></button></div>`,
+      aoAbrir: (c, fechar) => c.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { fechar(); b.dataset.q === 'd' ? Telas.novaDespesa() : Telas.novaReceita(); }) });
+  }
+
+  // Foto (ou inicial) do usuário
+  const avatarHtml = (p, cls = '') => p?.prefs?.foto ? `<img class="foto ${cls}" src="${esc(p.prefs.foto)}" alt="">` : `<span class="inicial ${cls}">${esc((p?.nome || '?').trim()[0].toUpperCase())}</span>`;
+  function nomePlano(p) {
+    if (!Dados.nuvem) return 'Demonstração';
+    const ate = p.acesso_ate;
+    if (p.admin) return 'Administrador';
+    if (!ate) return 'Plano vitalício';
+    return `Plano ativo até ${UI.dataBR(ate)}`;
+  }
+  function menuPerfil() {
+    const ant = $('.pop-perfil'); if (ant) { ant.remove(); return; }
+    const p = db.perfil, b = $('#b-perfil'), r = b.getBoundingClientRect();
+    const pop = document.createElement('div'); pop.className = 'pop-perfil'; pop.setAttribute('role', 'menu');
+    pop.style.top = `${r.bottom + 8}px`; pop.style.right = `${Math.max(8, innerWidth - r.right)}px`;
+    pop.innerHTML = `<div class="pp-cab"><button class="pp-foto" id="pp-foto" title="Alterar foto" aria-label="Alterar foto do perfil">${avatarHtml(p)}<span class="pp-cam">${ic('camera', 14)}</span></button>
+        <div class="pp-id"><b>${esc(p.nome)}</b><small>${esc(p.email || '')}</small><span class="pp-plano ${p.admin ? 'adm' : ''}">${p.admin ? '🛡️' : '💎'} ${esc(nomePlano(p))}</span></div></div>
+      <div class="pp-acoes"><button role="menuitem" id="pp-trocar">${ic('camera', 18)} ${p.prefs?.foto ? 'Trocar foto' : 'Colocar foto'}</button>
+        ${p.prefs?.foto ? `<button role="menuitem" id="pp-tirar">${ic('lixo', 18)} Remover foto</button>` : ''}
+        <a role="menuitem" href="#/perfil" id="pp-perfil">${ic('perfil', 18)} Meus dados e segurança</a>
+        <button role="menuitem" class="pp-sair" id="pp-sair">${ic('sair', 18)} Sair</button></div>
+      <input type="file" accept="image/*" id="pp-arquivo" hidden>`;
+    document.body.appendChild(pop);
+    const fechar = () => { pop.remove(); removeEventListener('pointerdown', fora, true); };
+    const fora = e => { if (!pop.contains(e.target) && !b.contains(e.target)) fechar(); };
+    setTimeout(() => addEventListener('pointerdown', fora, true), 0);
+    const arq = pop.querySelector('#pp-arquivo');
+    pop.querySelector('#pp-foto').onclick = pop.querySelector('#pp-trocar').onclick = () => arq.click();
+    arq.onchange = async () => { const f = arq.files[0]; if (!f) return;
+      try { const foto = await reduzirFoto(f); await Dados.salvarPerfil({ prefs: { ...(db.perfil.prefs || {}), foto } }); atualizarAvatar(); aviso('Foto atualizada!', 'ok'); fechar(); }
+      catch (e) { aviso(e.message || 'Não foi possível usar essa imagem.', 'erro'); } };
+    const tirar = pop.querySelector('#pp-tirar');
+    if (tirar) tirar.onclick = async () => { const { foto, ...resto } = db.perfil.prefs || {}; try { await Dados.salvarPerfil({ prefs: resto }); atualizarAvatar(); fechar(); } catch (e) { aviso(e.message, 'erro'); } };
+    pop.querySelector('#pp-perfil').onclick = fechar;
+    pop.querySelector('#pp-sair').onclick = () => { fechar(); sair(); };
+  }
+  // Recorta a foto em quadrado e reduz para ficar leve (fica guardada no seu perfil, não vai para nenhum outro serviço)
+  function reduzirFoto(arquivo) {
+    return new Promise((ok, erro) => {
+      if (!/^image\//.test(arquivo.type)) return erro(new Error('Escolha um arquivo de imagem.'));
+      if (arquivo.size > 15e6) return erro(new Error('Imagem grande demais (máximo 15 MB).'));
+      const img = new Image(), url = URL.createObjectURL(arquivo);
+      img.onload = () => {
+        const t = 112, c = document.createElement('canvas'); c.width = c.height = t;
+        const lado = Math.min(img.width, img.height), g = c.getContext('2d');
+        g.drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, t, t);
+        URL.revokeObjectURL(url);
+        let q = .8, d = c.toDataURL('image/jpeg', q);
+        while (d.length > 6500 && q > .3) { q -= .1; d = c.toDataURL('image/jpeg', q); }
+        d.length > 7000 ? erro(new Error('Não foi possível reduzir a imagem.')) : ok(d);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('Não foi possível abrir essa imagem.')); };
+      img.src = url;
+    });
+  }
+  function atualizarAvatar() { const b = $('#b-perfil'); if (b) b.innerHTML = avatarHtml(db.perfil); }
+
+  // Rodapé do menu: proteção, conexão e alterações aguardando envio
+  function rodape() {
+    const s = Dados.estadoSync(), el = $('#rodape-status'); if (!el) return;
+    let cor = 'ok', titulo = 'Protegido e sincronizado', det = s.ultimaSync ? 'Enviado às ' + s.ultimaSync.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'Dados criptografados na nuvem', icone = 'escudo';
+    if (!Dados.nuvem) { cor = 'aviso'; titulo = 'Modo demonstração'; det = 'Dados só neste navegador'; icone = 'alerta'; }
+    else if (!s.online) { cor = 'off'; titulo = 'Sem internet'; det = s.pendentes ? `${s.pendentes} alteração(ões) aguardando envio` : 'Usando a cópia deste aparelho'; icone = 'semrede'; }
+    else if (s.sincronizando) { cor = 'sync'; titulo = 'Enviando alterações…'; det = `${s.pendentes} na fila`; icone = 'nuvem'; }
+    else if (s.pendentes) { cor = 'sync'; titulo = 'Alterações na fila'; det = `${s.pendentes} aguardando envio`; icone = 'nuvem'; }
+    el.className = 'rodape ' + cor;
+    el.innerHTML = `<span class="rd-ic">${ic(icone, 16)}</span><span class="rd-txt"><b>${titulo}</b><small>${esc(det)}</small></span><span class="rd-ver">v${VERSAO}</span>`;
+    const t = $('#topo-rede'); if (t) { t.hidden = s.online || !Dados.nuvem; t.title = det; }
+  }
+  addEventListener('prumo-estado', rodape);
+  addEventListener('prumo-sincronizou', e => { rodape(); if (db.perfil) { redesenhar(); aviso(`Conexão de volta: ${e.detail.enviados} alteração(ões) enviada(s) ao banco.`, 'ok'); if (e.detail.erros) aviso(`${e.detail.erros} alteração(ões) feita(s) sem internet não puderam ser salvas.`, 'erro'); } });
+  const VERSAO = '2.1';
 
   async function abrirApp() {
     raiz().innerHTML = `<div class="carregando"><img src="img/logo.svg" alt=""><span>Carregando suas finanças…</span></div>`;
     try { await Dados.carregar(); }
-    catch (e) { await Dados.sair(); telaLogin(e.message); return; }
+    catch (e) { if (!navigator.onLine) { telaLogin('Sem internet e sem cópia dos dados neste aparelho. Conecte-se e entre de novo.'); return; } await Dados.sair(); telaLogin(e.message); return; }
     const p = db.perfil.prefs || {};
     aplicarTema(p.tema);
     estado.privado = !!p.ocultar; document.body.classList.toggle('privado', estado.privado);
     raiz().innerHTML = `<div class="app">
       <nav class="menu" aria-label="Menu principal"><a class="marca" href="#/painel"><img src="img/logo.svg" alt=""><b>prumo<i>.</i></b></a>
         ${menuVisivel().map(m => m === '-' ? '<div class="sep"></div>' : `<a href="#/${m[0]}" data-tela="${m[0]}">${ic(m[2])}<span>${m[1]}</span></a>`).join('')}
-        <a href="#" id="m-sair">${ic('sair')}<span>Sair</span></a>
-        <div class="rodape">${Dados.nuvem ? '🔒 Dados na nuvem, protegidos' : '⚠️ Modo demonstração'}<br>Prumo · versão 2.0</div></nav>
+        <div class="rodape" id="rodape-status"></div></nav>
       <div class="principal"><header class="topo"><a class="marca" href="#/painel"><img src="img/logo.svg" alt="Prumo"><b>prumo</b></a><h1 id="titulo"></h1>
+        <span class="topo-rede" id="topo-rede" hidden>${ic('semrede', 16)} <span>Sem internet</span></span>
         <button class="bt bt-icone" id="b-olho" title="Esconder/mostrar valores" aria-label="Esconder ou mostrar valores">${ic(estado.privado ? 'olhoF' : 'olho')}</button>
-        <button class="avatar" id="b-perfil" title="Perfil" aria-label="Perfil">${esc((db.perfil.nome || '?').trim()[0].toUpperCase())}</button></header>
+        <button class="avatar" id="b-perfil" title="Minha conta" aria-label="Minha conta" aria-haspopup="menu">${avatarHtml(db.perfil)}</button></header>
         <main class="conteudo" id="conteudo" tabindex="-1"></main></div>
       <nav class="nav-baixo" aria-label="Menu">${NAV_BAIXO.map(m => `<a href="#/${m[0]}" data-tela="${m[0]}">${ic(m[2])}<span>${m[1]}</span></a>`).join('')}
         <button id="b-mais">${ic('cad')}<span>Mais</span></button></nav>
-      <button class="fab" id="fab" title="Novo lançamento" aria-label="Novo lançamento">${ic('mais')}</button></div>`;
-    $('#m-sair').onclick = e => { e.preventDefault(); sair(); };
-    $('#b-perfil').onclick = () => (location.hash = '#/perfil');
+      <button class="fab" id="fab" hidden>${ic('mais')}</button></div>`;
+    $('#b-perfil').onclick = menuPerfil;
     $('#b-olho').onclick = () => { estado.privado = !estado.privado; document.body.classList.toggle('privado', estado.privado); $('#b-olho').innerHTML = ic(estado.privado ? 'olhoF' : 'olho'); };
-    $('#fab').onclick = () => Telas.formLancamento();
-    $('#b-mais').onclick = () => janela({ titulo: 'Mais opções', corpo: `<div class="lista">${menuVisivel().filter(m => m !== '-' && !NAV_BAIXO.some(n => n[0] === m[0])).map(m => `<a class="item clicavel" href="#/${m[0]}" style="text-decoration:none;color:inherit"><span class="ic" style="background:var(--petroleo-cla);color:var(--petroleo)">${ic(m[2])}</span><span class="meio"><b>${m[1]}</b></span></a>`).join('')}
-      <a class="item clicavel" href="#" id="mm-sair" style="text-decoration:none;color:inherit"><span class="ic" style="background:var(--coral-cla);color:var(--coral)">${ic('sair')}</span><span class="meio"><b>Sair</b></span></a></div>`,
-      aoAbrir: (c, fechar) => { c.querySelectorAll('a[href^="#/"]').forEach(a => a.addEventListener('click', fechar)); c.querySelector('#mm-sair').onclick = e => { e.preventDefault(); fechar(); sair(); }; } });
+    $('#fab').onclick = () => FAB[estado.tela]?.[2]();
+    $('#b-mais').onclick = () => janela({ titulo: 'Mais opções', corpo: `<div class="lista">${menuVisivel().filter(m => m !== '-' && !NAV_BAIXO.some(n => n[0] === m[0])).map(m => `<a class="item clicavel" href="#/${m[0]}" style="text-decoration:none;color:inherit"><span class="ic" style="background:var(--petroleo-cla);color:var(--petroleo)">${ic(m[2])}</span><span class="meio"><b>${m[1]}</b></span></a>`).join('')}</div>`,
+      aoAbrir: (c, fechar) => c.querySelectorAll('a[href^="#/"]').forEach(a => a.addEventListener('click', fechar)) });
+    rodape();
     iniciarInatividade();
     rota();
     const ate = db.perfil.acesso_ate;   // aviso de renovação perto do vencimento
@@ -435,9 +524,13 @@ const App = (() => {
 
   function rota() {
     if (!db.perfil) return;
-    const t = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'painel';
-    const fn = Telas[t] && (t !== 'admin' || db.perfil.admin) ? t : 'painel';
+    let t = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'painel';
+    if (ANTIGAS[t]) { location.replace('#/' + ANTIGAS[t]); return; }
+    const fn = Telas[t] && MENU.some(m => m[0] === t) && (t !== 'admin' || db.perfil.admin) ? t : 'painel';
     estado.tela = fn;
+    const fab = $('#fab'), cfg = FAB[fn];
+    fab.hidden = !cfg; if (cfg) { fab.className = 'fab ' + cfg[1]; fab.title = cfg[0]; fab.setAttribute('aria-label', cfg[0]); }
+    $('.pop-perfil')?.remove();
     document.querySelectorAll('[data-tela]').forEach(a => a.classList.toggle('ativo', a.dataset.tela === fn));
     const item = MENU.find(m => m[0] === fn);
     $('#titulo').textContent = fn === 'painel' ? `Olá, ${db.perfil.nome.split(' ')[0]}` : item[1];
@@ -465,14 +558,14 @@ const App = (() => {
     ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(e => addEventListener(e, marcar, { passive: true }));
     tInat = setInterval(() => {
       const min = Number(db.perfil?.prefs?.inatividade) || (window.PRUMO_CONFIG?.INATIVIDADE_MIN ?? 15);
-      if (Date.now() - ultimo > min * 60e3) sair('Saída por inatividade');
+      if (Date.now() - ultimo > min * 60e3 && navigator.onLine) sair('Saída por inatividade');
     }, 20e3);
   }
   function pararInatividade() { clearInterval(tInat); ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(e => removeEventListener(e, marcar)); }
   document.addEventListener('visibilitychange', () => {   // ao voltar para o app depois de muito tempo
     if (document.visibilityState === 'visible' && db.perfil) {
       const min = Number(db.perfil?.prefs?.inatividade) || 15;
-      if (Date.now() - ultimo > min * 60e3) sair('Saída por inatividade');
+      if (Date.now() - ultimo > min * 60e3 && navigator.onLine) sair('Saída por inatividade');
     }
   });
 
@@ -489,5 +582,5 @@ const App = (() => {
   }
 
   return { estado, db, r2, soma, porId, calcFatura, saldoConta, saldoTotal, contasAtivas, faturas, faturaAtual, limiteUsado, fechamentoDe, doMes, resumoMes, mesesAte,
-    gastoCategoria, pendencias, continuar, natureza, nomeCat, corCat, iconeCat, origem, redesenhar, rota, sair, aplicarTema, mostrarCodigo, termos, iniciar };
+    gastoCategoria, pendencias, continuar, natureza, nomeCat, corCat, iconeCat, origem, redesenhar, rota, sair, aplicarTema, mostrarCodigo, termos, iniciar, guardadoMetas, avatarHtml, atualizarAvatar, nomePlano };
 })();

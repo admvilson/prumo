@@ -1,13 +1,25 @@
-/* Prumo — service worker: guarda só os arquivos do aplicativo (nunca os dados financeiros) para abrir rápido e funcionar com internet fraca */
-const VERSAO = 'prumo-2.0.1';
-const ARQUIVOS = ['./', 'index.html', 'css/app.css?v=2.0.1', 'js/config.js?v=2.0.1', 'js/valida.js?v=2.0.1', 'js/ui.js?v=2.0.1', 'js/vendor/qrcode.js?v=2.0.1', 'js/pix.js?v=2.0.1', 'js/dados.js?v=2.0.1',
-  'js/app.js?v=2.0.1', 'js/telas.js?v=2.0.1', 'js/inicio.js?v=2.0.1', 'fontes/inter.woff2', 'fontes/manrope.woff2', 'img/logo.svg', 'img/icone-192.png', 'manifest.webmanifest'];
+/* Prumo — service worker: guarda só os arquivos do aplicativo (nunca os dados financeiros) para abrir rápido e funcionar sem internet.
+   Os dados ficam numa cópia no próprio aparelho (feita pelo app) e vão para o banco quando a internet volta. */
+const VERSAO = 'prumo-2.1.0';
+const V = '?v=2.1.0';
+const BIBLIOTECA = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
+const ARQUIVOS = ['./', 'index.html', 'css/app.css' + V, 'js/config.js' + V, 'js/valida.js' + V, 'js/ui.js' + V, 'js/listas.js' + V, 'js/vendor/qrcode.js' + V, 'js/pix.js' + V, 'js/dados.js' + V,
+  'js/app.js' + V, 'js/telas.js' + V, 'js/inicio.js' + V, 'fontes/inter.woff2', 'fontes/manrope.woff2', 'img/logo.svg', 'img/icone-192.png', 'manifest.webmanifest'];
 
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(async c => {
+  await c.addAll(ARQUIVOS);
+  try { await c.add(new Request(BIBLIOTECA, { mode: 'cors', credentials: 'omit' })); } catch { }   // a biblioteca do banco, para abrir sem internet
+}).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;   // banco de dados e bibliotecas: sempre direto da rede
+  if (e.request.method !== 'GET') return;
+  // biblioteca do banco (versão fixa, nunca muda): primeiro a cópia guardada
+  if (u.href === BIBLIOTECA) {
+    e.respondWith(caches.match(BIBLIOTECA).then(r => r || fetch(e.request).then(x => { if (x.ok) { const cp = x.clone(); caches.open(VERSAO).then(c => c.put(BIBLIOTECA, cp)); } return x; })));
+    return;
+  }
+  if (u.origin !== location.origin) return;   // banco de dados e consultas: sempre direto da rede
   e.respondWith(fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSAO).then(c => c.put(e.request, cp)); } return r; })
-    .catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
+    .catch(() => caches.match(e.request, { ignoreSearch: e.request.mode === 'navigate' }).then(r => r || caches.match('index.html'))));
 });

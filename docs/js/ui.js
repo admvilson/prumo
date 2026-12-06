@@ -53,6 +53,10 @@ const UI = (() => {
     copiar: 'M9 9h11v11H9zM5 15H4V4h11v1', cartao: 'M2 6h20v12H2zM2 10h20M6 15h4',
     alerta: 'M12 3l10 18H2zM12 10v4M12 17.5v.5', ideia: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z',
     seta: 'M7 17L17 7M8 7h9v9', duplicar: 'M8 8h12v12H8zM4 16V4h12', filtro: 'M3 5h18l-7 8v6l-4 2v-8z',
+    pagar: 'M12 4v14M6 12l6 6 6-6M4 21h16', receber: 'M12 20V6M6 12l6-6 6 6M4 3h16',
+    camera: 'M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', nuvem: 'M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z',
+    semrede: 'M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 4.2-2.6M14.8 10.3A10 10 0 0 1 19 12.9M1.4 9a15 15 0 0 1 4.3-2.7M10.7 5.1A15 15 0 0 1 22.6 9M12 20h.01',
+    transf: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4', cofre: 'M3 5h18v15H3zM7 20v2M17 20v2M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 9V7M15 12h2',
   };
   const ic = (n, t = 20) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
 
@@ -238,6 +242,44 @@ const UI = (() => {
     const r = b.getBoundingClientRect(); b.style.setProperty('--x', `${e.clientX - r.left}px`); b.style.setProperty('--y', `${e.clientY - r.top}px`);
   }, { passive: true });
 
+  // ---------- Seletor de ícones (emojis por assunto, com busca e campo livre) ----------
+  const EMOJIS = {
+    'Dinheiro': '💰 💵 💳 🏦 💸 🪙 💎 📈 📉 🧾 💹 🏧 🤑 🐷 🛟 ⚖️',
+    'Casa': '🏠 🏡 🏢 🔑 🛋️ 🛏️ 🚿 🧹 🧺 💡 🔌 🔥 💧 📶 📺 🛠️',
+    'Comida': '🛒 🍽️ 🍔 🍕 🍣 🥗 🍞 🥩 🍎 ☕ 🍺 🍷 🧃 🍰 🍦 🥖',
+    'Transporte': '🚗 🛵 🏍️ 🚌 🚕 🚇 🚲 ⛽ 🅿️ 🛣️ ✈️ 🚢 🚆 🛞 🔧 🚙',
+    'Saúde': '🩺 💊 🏥 🦷 👓 🧘 🏋️ 🏃 🧴 💇 💅 🧠 ❤️ 🩹 🧪 🌿',
+    'Educação e trabalho': '📚 🎓 ✏️ 🏫 💼 💻 🖥️ 📱 🖨️ 📊 📝 🧑‍💻 🔬 🎨 🎵 📖',
+    'Lazer': '🎉 🎬 🎮 🎤 🎧 🏖️ ⛱️ 🏕️ 🎢 ⚽ 🏀 🎾 🎲 🎭 📷 🎁',
+    'Família e pets': '👶 🧸 👨‍👩‍👧 💍 💒 🐶 🐱 🐾 🎂 🌸 👗 👟 🛍️ 💄 🧒 👵',
+    'Metas': '🎯 🏆 🚀 ⭐ 🌟 🧭 🗺️ 🌎 🏝️ 🗼 🏔️ 🛳️ 🧓 🏁 📅 ✅',
+    'Outros': '📦 ➕ ✨ ⚠️ 🔒 📌 🧩 🙏 ⛪ 🎗️ 🤝 📮 🌱 ♻️ 🧯 ❓',
+  };
+  function seletorIcone(atual = '', nome = 'icone') {
+    return `<div class="campo sel-icone" data-campo="${esc(nome)}"><span>Ícone</span>
+      <div class="ico-atual"><button type="button" class="ico-prev" data-abrir-ico aria-label="Escolher ícone">${esc(atual || '🙂')}</button>
+        <span class="peq sub">Toque para escolher entre ${Object.values(EMOJIS).join(' ').split(' ').length} ícones ou cole qualquer emoji.</span></div>
+      <div class="ico-painel oculto"><div class="ico-abas">${Object.keys(EMOJIS).map((k, i) => `<button type="button" data-ico-aba="${i}" class="${i ? '' : 'ativo'}">${esc(EMOJIS[k].split(' ')[0])}<span>${esc(k)}</span></button>`).join('')}</div>
+        <div class="ico-grade"></div>
+        <label class="ico-livre"><span class="peq sub">Outro emoji:</span><input type="text" maxlength="8" placeholder="Cole aqui" data-ico-livre aria-label="Outro emoji"></label></div>
+      <input type="hidden" name="${esc(nome)}" value="${esc(atual)}"><small class="msg"></small></div>`;
+  }
+  function ligarIcones(form) {
+    form.querySelectorAll('.sel-icone').forEach(box => {
+      const oculto = box.querySelector('input[type=hidden]'), prev = box.querySelector('.ico-prev'), painel = box.querySelector('.ico-painel'), grade = box.querySelector('.ico-grade');
+      const marcar = e => { oculto.value = e; prev.textContent = e; prev.classList.remove('pulsa'); void prev.offsetWidth; prev.classList.add('pulsa'); };
+      const aba = i => { box.querySelectorAll('[data-ico-aba]').forEach(b => b.classList.toggle('ativo', +b.dataset.icoAba === i));
+        grade.innerHTML = Object.values(EMOJIS)[i].split(' ').map(e => `<button type="button" data-ico="${esc(e)}" class="${e === oculto.value ? 'ativo' : ''}">${esc(e)}</button>`).join('');
+        grade.querySelectorAll('[data-ico]').forEach(b => b.onclick = () => { grade.querySelectorAll('[data-ico]').forEach(x => x.classList.remove('ativo')); b.classList.add('ativo'); marcar(b.dataset.ico); }); };
+      prev.onclick = () => { painel.classList.toggle('oculto'); if (!grade.innerHTML) aba(0); };
+      box.querySelectorAll('[data-ico-aba]').forEach(b => b.onclick = () => aba(+b.dataset.icoAba));
+      box.querySelector('[data-ico-livre]').addEventListener('input', e => { const v = [...e.target.value.trim()].slice(0, 2).join(''); if (v && /\p{Extended_Pictographic}/u.test(v)) marcar(v); });
+    });
+  }
+
+  // Lista de sugestões (datalist) para qualquer campo de texto
+  const sugestoes = (id, itens) => `<datalist id="${esc(id)}">${[...new Set(itens.filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist>`;
+
   function baixar(nome, conteudo, tipo = 'text/plain;charset=utf-8') {
     const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
     const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
@@ -245,5 +287,5 @@ const UI = (() => {
   }
 
   return { $, $$, esc, moeda, moedaTxt, valorEdit, pct, MESES, MES_CURTO, iso, hoje, paraData, somaMes, somaDias, dataBR, dataHoraBR, nomeMes, diaExtenso,
-    ic, aviso, janela, confirmar, escolher, campo, ligarForm, ocupado, rosca, barras, linha, abrev, baixar, contar, animarNumeros, confete };
+    ic, aviso, janela, confirmar, escolher, campo, ligarForm, ocupado, rosca, barras, linha, abrev, baixar, contar, animarNumeros, confete, seletorIcone, ligarIcones, sugestoes, EMOJIS };
 })();

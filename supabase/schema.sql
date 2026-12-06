@@ -209,8 +209,10 @@ create table if not exists prumo.aportes (
   valor     numeric(14,2) not null check (valor <> 0 and abs(valor) < 1000000000),
   data      date not null default current_date,
   obs       text check (obs is null or length(obs) <= 200),
+  conta_id  uuid references prumo.contas(id) on delete set null,   -- de qual conta o dinheiro saiu (ou para onde voltou)
   criado_em timestamptz not null default now()
 );
+alter table prumo.aportes add column if not exists conta_id uuid references prumo.contas(id) on delete set null;
 
 create table if not exists prumo.auditoria (
   id        bigint generated always as identity primary key,
@@ -364,7 +366,6 @@ begin
    (new.id,'Compras','despesa','estilo','variavel','#A2664A','🛍️'),
    (new.id,'Assinaturas','despesa','estilo','fixo','#5E6B75','📺'),
    (new.id,'Cuidados pessoais','despesa','estilo','variavel','#C9A227','💇'),
-   (new.id,'Investimentos','despesa','futuro','fixo','#D4A537','🏦'),
    (new.id,'Dívidas e juros','despesa','essencial','fixo','#8C2F39','⚠️'),
    (new.id,'Outras despesas','despesa','estilo','variavel','#7A8B94','📦');
   insert into prumo.contas (user_id, nome, tipo, cor) values (new.id, 'Carteira', 'carteira', '#D4A537');
@@ -416,7 +417,8 @@ begin
   elsif tg_table_name = 'orcamentos' then
     if not exists (select 1 from prumo.categorias where id = new.categoria_id and user_id = new.user_id) then raise exception 'Referência inválida'; end if;
   elsif tg_table_name = 'aportes' then
-    if not exists (select 1 from prumo.metas where id = new.meta_id and user_id = new.user_id) then raise exception 'Referência inválida'; end if;
+    if not exists (select 1 from prumo.metas where id = new.meta_id and user_id = new.user_id)
+    or (new.conta_id is not null and not exists (select 1 from prumo.contas where id = new.conta_id and user_id = new.user_id)) then raise exception 'Referência inválida'; end if;
   end if;
   return new;
 end $$;
