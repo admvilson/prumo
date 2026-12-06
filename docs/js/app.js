@@ -1,7 +1,7 @@
 /* Prumo — núcleo: acesso (login, cadastro, recuperação, duas etapas), rotas, cálculos financeiros */
 'use strict';
 const App = (() => {
-  const { $, esc, ic, aviso, janela, campo, ligarForm, ocupado } = UI;
+  const { $, $$, esc, ic, aviso, janela, campo, ligarForm, ocupado } = UI;
   const raiz = () => document.getElementById('raiz');
   const estado = { mes: UI.hoje().slice(0, 7), tela: 'painel', privado: false };
   const db = Dados.db;
@@ -78,6 +78,14 @@ const App = (() => {
     return lista.sort((a, b) => a.data.localeCompare(b.data));
   }
 
+  // Custo fixo ou variável: o do lançamento, senão o da categoria, senão "fixo" para o que se repete todo mês
+  function natureza(l) {
+    if (l.natureza) return l.natureza;
+    const c = porId('categorias', l.categoria_id);
+    if (c?.natureza) return c.natureza;
+    return l.grupo && !l.parcelas ? 'fixo' : 'variavel';
+  }
+
   const nomeCat = id => porId('categorias', id)?.nome || 'Sem categoria';
   const corCat = id => porId('categorias', id)?.cor || '#8D98A0';
   const iconeCat = id => porId('categorias', id)?.icone || '•';
@@ -88,17 +96,127 @@ const App = (() => {
   }
 
   // =================== ACESSO ===================
-  const ARTE = `<div class="acesso-arte"><a class="marca" href="#"><img src="img/logo.svg" alt=""><b>prumo<i>.</i></b></a>
+  const ARTE = `<div class="acesso-arte"><a class="marca" href="#" id="ir-vitrine"><img src="img/logo.svg" alt=""><b>prumo<i>.</i></b></a>
     <div><h1>Suas finanças <em>no prumo</em>, de qualquer lugar.</h1>
-    <p>Controle de contas, cartões, orçamentos e metas, com a segurança de um banco e sem custo.</p>
-    <ul><li>Saldo real e previsto, mês a mês</li><li>Faturas de cartão calculadas sozinhas</li><li>Orçamento por categoria e alertas</li><li>Metas, relatórios e simuladores</li></ul></div>
-    <small style="color:#7FA5AE">Seus dados são criptografados e só você tem acesso.</small><div class="linha-prumo"></div><div class="peso"></div></div>`;
-  const AVISO_DEMO = Dados.nuvem ? '' : `<div class="aviso-demo"><b>Modo demonstração.</b> Os dados ficam guardados só neste navegador. Crie uma conta de teste para conhecer o Prumo.</div>`;
+    <p>Controle de contas, cartões, orçamentos e metas, com proteção de nível bancário.</p>
+    <ul><li>Saldo real e previsto, mês a mês</li><li>Custos fixos e variáveis separados</li><li>Faturas de cartão calculadas sozinhas</li><li>Pontuação de saúde financeira</li></ul></div>
+    <small style="color:#7D8CA6">🔒 Criptografia de ponta a ponta na conexão · dados protegidos pela LGPD</small><div class="linha-prumo"></div><div class="peso"></div></div>`;
+  const AVISO_DEMO = Dados.nuvem ? '' : `<div class="aviso-demo"><b>Modo demonstração.</b> Os dados ficam só neste navegador. Para testar sem pagar, use o código <b>DEMO-PRUM-2026</b>.</div>`;
   const SELO = `<div class="selo-seg">${ic('cadeado', 15)} Conexão protegida · senha criptografada · LGPD</div>`;
 
   function telaAcesso(conteudo) {
     document.body.classList.remove('privado');
-    raiz().innerHTML = `<div class="acesso">${ARTE}<div class="acesso-form"><div class="cartao-acesso">${conteudo}</div></div></div>`;
+    raiz().innerHTML = `<div class="acesso">${ARTE}<div class="acesso-form"><div class="cartao-acesso entra">${conteudo}</div></div></div>`;
+    $('#ir-vitrine').onclick = e => { e.preventDefault(); vitrine(); };
+  }
+
+  // =================== PÁGINA DE APRESENTAÇÃO (VENDAS) ===================
+  async function vitrine() {
+    document.documentElement.dataset.tema = 'claro';
+    let cfg = { preco: 0, meses: 12, aberto: false };
+    try { cfg = await Dados.configPublica(); } catch { }
+    const preco = UI.moedaTxt(cfg.preco || 0), periodo = !cfg.meses ? 'acesso vitalício' : cfg.meses === 1 ? 'por mês' : cfg.meses === 12 ? 'por 1 ano' : `por ${cfg.meses} meses`;
+    const porMes = cfg.meses ? UI.moedaTxt((cfg.preco || 0) / cfg.meses) : null;
+    const RECURSOS = [
+      ['📊', 'Painel que mostra a verdade', 'Saldo de hoje, saldo previsto para o fim do mês e para onde foi cada real, em gráficos claros.'],
+      ['🧱', 'Fixos × variáveis', 'Separe o que é compromisso todo mês do que dá para cortar. Saiba exatamente onde economizar.'],
+      ['💳', 'Cartões sem surpresa', 'Faturas calculadas pela data de fechamento, parcelas no lugar certo e limite disponível na hora.'],
+      ['🎯', 'Metas que andam', 'Viagem, reserva, carro: o Prumo diz quanto guardar por mês para chegar lá no prazo.'],
+      ['🔔', 'Contas a pagar', 'Lista e calendário com o que vence, alerta de atraso e baixa com um toque.'],
+      ['🏆', 'Saúde financeira', 'Uma nota de 0 a 100 e conquistas que mostram sua evolução mês a mês.'],
+    ];
+    const SEG = [
+      ['🔐', 'Senha que ninguém vê', 'Guardada só como código irreversível (bcrypt). Nem o administrador consegue ler.'],
+      ['🛡️', 'Cofre individual', 'Regras no próprio banco de dados impedem qualquer pessoa de ver os dados de outra.'],
+      ['📱', 'Duas etapas', 'Ative o código do aplicativo autenticador: mesmo com sua senha, ninguém entra.'],
+      ['🚦', 'Bloqueio de tentativas', 'Depois de 5 senhas erradas o acesso trava por 15 minutos. Saída automática por inatividade.'],
+      ['📜', 'Histórico de atividades', 'Cada entrada e alteração fica registrada para você conferir quando quiser.'],
+      ['⚖️', 'LGPD de verdade', 'Baixe todos os seus dados ou apague sua conta pelo próprio aplicativo, quando quiser.'],
+    ];
+    raiz().innerHTML = `<div class="vitrine">
+      <header class="vt-topo"><a class="marca" href="#"><img src="img/logo.svg" alt=""><b>prumo<i>.</i></b></a>
+        <nav><a class="bt bt-link so-grande" href="#recursos" style="color:#C3CFE2">Recursos</a><a class="bt bt-link so-grande" href="#seguranca" style="color:#C3CFE2">Segurança</a><a class="bt bt-link so-grande" href="#preco" style="color:#C3CFE2">Preço</a>
+        <button class="bt bt-claro" data-ir="login">Entrar</button><button class="bt bt-ouro" data-ir="cadastro">Começar</button></nav></header>
+      <section class="vt-heroi">
+        <div><span class="vt-selo entra">🔒 Proteção de nível bancário</span>
+          <h1 class="entra" style="--i:1">Seu dinheiro, <em>no prumo.</em><br>Sem planilha, sem susto.</h1>
+          <p class="lead entra" style="--i:2">O Prumo organiza contas, cartões, custos fixos e variáveis, metas e contas a pagar num só lugar, no computador e no celular. Você enxerga o mês inteiro antes dele acontecer.</p>
+          <div class="vt-acoes entra" style="--i:3"><button class="bt bt-ouro bt-grande" data-ir="cadastro">Quero organizar minhas finanças</button><button class="bt bt-claro bt-grande" data-ir="codigo">Tenho um código</button></div>
+          <div class="vt-confia entra" style="--i:4"><span>✓ Sem anúncios</span><span>✓ Seus dados não são vendidos</span><span>✓ Funciona no celular</span></div></div>
+        <div class="vt-tela entra" style="--i:2"><div class="vt-celular"><div class="tela">
+          <div class="vt-mini escuro"><small>Saldo em contas</small><b data-conta="24732.39">R$ 0,00</b></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="vt-mini"><small>Receitas</small><b style="color:#0B7A5A;font-size:17px">R$ 8.952</b></div><div class="vt-mini"><small>Despesas</small><b style="color:#C23B33;font-size:17px">R$ 5.670</b></div></div>
+          <div class="vt-mini"><small>Fixos × variáveis</small><div class="fixvar" style="margin-top:8px"><i style="width:58%;background:#16325C"></i><i style="width:42%;background:#D4A537"></i></div></div>
+          <div class="vt-mini"><small>Saúde financeira</small><b style="font-size:26px">82<small style="display:inline;font-size:13px"> /100 · Muito boa</small></b></div>
+          <div class="vt-mini"><small>Meta: Viagem de férias</small><div class="barra" style="margin-top:8px"><i style="width:64%;background:#2458C7"></i></div></div></div></div>
+          <div class="vt-flutuante" style="left:-4%;top:18%">✅ Fatura paga!</div><div class="vt-flutuante" style="right:-2%;bottom:20%;animation-delay:-3s">🏆 Nova conquista</div></div>
+      </section>
+      <section class="vt-secao" id="recursos"><h2 class="revelar">Tudo o que você precisa para ter controle</h2><p class="sub2 revelar">Feito para quem quer clareza, não complicação.</p>
+        <div class="vt-grade">${RECURSOS.map(([e, t, d], i) => `<div class="vt-card revelar" style="transition-delay:${i * 60}ms"><div class="ic2">${e}</div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
+      <div class="vt-seg"><section class="vt-secao" id="seguranca"><h2 class="revelar">Segurança em primeiro lugar</h2><p class="sub2 revelar">Seus dados financeiros merecem o mesmo cuidado de um banco.</p>
+        <div class="vt-grade">${SEG.map(([e, t, d], i) => `<div class="vt-card revelar" style="transition-delay:${i * 60}ms"><div class="ic2">${e}</div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section></div>
+      <section class="vt-secao" id="preco"><h2 class="revelar">Um preço justo, sem mensalidade escondida</h2><p class="sub2 revelar">Pague com PIX e comece a usar assim que o pagamento for confirmado.</p>
+        <div class="vt-preco revelar"><span class="faixa">Acesso completo</span><div style="color:#9AA8C2;font-weight:600">Plano Prumo</div>
+          <div class="valor">${esc(preco)} <small>${esc(periodo)}</small></div>${porMes && cfg.meses > 1 ? `<div style="color:#F3D27A;font-weight:600">equivale a ${esc(porMes)} por mês</div>` : ''}
+          <ul><li>Todos os recursos, sem limite de lançamentos</li><li>Computador e celular, onde você estiver</li><li>Relatórios, planilhas e PDF</li><li>Importação de extrato do banco</li><li>Verificação em duas etapas</li></ul>
+          <button class="bt bt-ouro bt-grande bt-bloco" data-ir="cadastro">Criar minha conta</button><p style="font-size:13px;color:#8E9CB8;margin:12px 0 0">Recebeu um convite? <a href="#" data-ir="codigo" style="color:#F3D27A">Use seu código</a></p></div></section>
+      <section class="vt-secao"><h2 class="revelar" style="margin-bottom:30px">Perguntas frequentes</h2><div class="vt-faq">
+        <details class="revelar"><summary>O Prumo acessa minha conta do banco?</summary><p>Não. Você lança os gastos ou importa o extrato que baixou do banco. O Prumo nunca pede senha de banco e não movimenta dinheiro.</p></details>
+        <details class="revelar"><summary>Como funciona o pagamento?</summary><p>Você cria a conta, paga via PIX com o QR code que aparece na tela e avisa pelo botão “Já paguei”. Assim que o pagamento é confirmado, o acesso é liberado.</p></details>
+        <details class="revelar"><summary>O que é o código de convite?</summary><p>É um código de uso único entregue pelo administrador do Prumo. Com ele, a conta é criada já liberada, sem pagamento.</p></details>
+        <details class="revelar"><summary>Quem pode ver meus dados?</summary><p>Só você. Nem o administrador do sistema consegue ver seus lançamentos: as regras de acesso ficam dentro do banco de dados.</p></details>
+        <details class="revelar"><summary>E se eu esquecer a senha?</summary><p>Ao criar a conta você recebe um código de recuperação. Com ele e seu CPF você cria uma nova senha a qualquer momento.</p></details></div></section>
+      <footer class="vt-rodape"><a class="marca" href="#" style="justify-content:center;margin-bottom:10px"><img src="img/logo.svg" alt=""><b style="color:#fff">prumo<i>.</i></b></a>Suas finanças no prumo. · <a href="#" id="vt-termos">Termos e privacidade</a>${Dados.nuvem ? '' : ' · Modo demonstração'}</footer></div>`;
+    raiz().querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const d = b.dataset.ir; d === 'login' ? telaLogin() : telaCadastro(d === 'codigo' ? 'codigo' : 'pix'); }));
+    $('#vt-termos').onclick = e => { e.preventDefault(); termos(); };
+    const obs = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('visivel'); obs.unobserve(x.target); } }), { threshold: .15 });
+    raiz().querySelectorAll('.revelar').forEach(el => obs.observe(el));
+    raiz().querySelectorAll('[data-conta]').forEach(el => UI.contar(el, +el.dataset.conta, 1600));
+  }
+
+  // =================== PAGAMENTO / ACESSO PENDENTE ===================
+  async function telaPagamento(sit) {
+    const pg = sit.pagamento, pix = sit.pix || {};
+    const vencido = sit.status === 'ativo' && sit.acesso_ate && sit.acesso_ate < UI.hoje();
+    let topo;
+    if (sit.status === 'bloqueado') topo = `<h2>Acesso bloqueado</h2><p class="sub">Sua conta foi bloqueada pelo administrador. ${pix.whatsapp ? 'Fale com o suporte pelo WhatsApp.' : ''}</p>`;
+    else if (pg?.status === 'informado') topo = `<h2><span class="status-ponto"></span> Pagamento em conferência</h2><p class="sub">Recebemos seu aviso. Assim que o PIX for confirmado, seu acesso é liberado. Você pode fechar esta tela e entrar mais tarde.</p>`;
+    else topo = `<h2>${vencido ? 'Renove seu acesso' : 'Falta pouco!'}</h2><p class="sub">${vencido ? `Seu acesso venceu em ${UI.dataBR(sit.acesso_ate)}. Seus dados continuam guardados.` : 'Sua conta foi criada. Pague com PIX para liberar o acesso.'}</p>`;
+    let pixHtml = '';
+    if (sit.status !== 'bloqueado' && pg && pix.chave) {
+      const cc = Pix.copiaECola({ chave: pix.chave, nome: pix.recebedor, cidade: pix.cidade, valor: pg.valor, txid: pg.txid });
+      pixHtml = `<div class="painel" style="margin:16px 0"><div class="pix-caixa"><div class="pix-qr">${Pix.qrSvg(cc, 190)}</div>
+        <div><div class="sub peq">Valor</div><div class="num" style="font:800 30px var(--fonte-tit)">${esc(UI.moedaTxt(pg.valor))}</div>
+        <div class="peq sub" style="margin:2px 0 10px">${pg.meses ? `Acesso por ${pg.meses} ${pg.meses === 1 ? 'mês' : 'meses'}` : 'Acesso vitalício'} · identificador <b>${esc(pg.txid)}</b></div>
+        <button class="bt bt-sec" id="copiar-pix">${ic('copiar', 18)} Copiar código PIX</button></div></div>
+        <details style="margin-top:12px"><summary class="peq sub" style="cursor:pointer">Ver o código “copia e cola”</summary><div class="pix-codigo" style="margin-top:8px">${esc(cc)}</div></details></div>
+        ${pg.status === 'aguardando' ? `<form id="f-paguei" novalidate>${campo({ nome: 'obs', rotulo: 'Observação para o administrador', max: 300, ajuda: 'Ex.: paguei pela conta de Maria Souza às 14h.' })}<button class="bt bt-pri bt-bloco">Já paguei</button></form>` : ''}`;
+    } else if (sit.status !== 'bloqueado' && !pg) {
+      pixHtml = `<button class="bt bt-pri bt-bloco" id="renovar" style="margin:16px 0">Gerar PIX para ${vencido ? 'renovar' : 'liberar'}</button>`;
+    } else if (sit.status !== 'bloqueado') pixHtml = `<div class="dica alerta" style="margin:16px 0">O pagamento por PIX ainda não foi configurado pelo administrador. Use um código de acesso ou tente mais tarde.</div>`;
+    telaAcesso(`${topo}${pixHtml}
+      ${sit.status !== 'bloqueado' ? `<details style="margin-top:6px"><summary class="bt bt-link" style="display:inline-flex">Tenho um código de acesso</summary><form id="f-cod" novalidate style="margin-top:8px">${campo({ nome: 'codigo', rotulo: 'Código de acesso', obrig: true, attrs: 'autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX"' })}<button class="bt bt-sec bt-bloco">Usar código</button></form></details>` : ''}
+      ${pix.whatsapp ? `<a class="bt bt-sec bt-bloco" style="margin-top:10px" target="_blank" rel="noopener noreferrer" href="https://wa.me/55${esc(V.dig(pix.whatsapp))}?text=${encodeURIComponent('Olá! Preciso de ajuda com meu acesso ao Prumo.' + (pg ? ' Identificador: ' + pg.txid : ''))}">💬 Falar com o suporte</a>` : ''}
+      ${Dados.nuvem || !pg ? '' : `<button class="bt bt-ouro bt-bloco" id="simular" style="margin-top:10px">Simular confirmação do pagamento (só na demonstração)</button>`}
+      <div style="display:flex;justify-content:space-between;margin-top:12px"><button class="bt bt-link" id="atualizar">↻ Verificar de novo</button><button class="bt bt-link" id="sair-pg">Sair</button></div>${SELO}`);
+    const cp = $('#copiar-pix'); if (cp) cp.onclick = () => navigator.clipboard.writeText(Pix.copiaECola({ chave: pix.chave, nome: pix.recebedor, cidade: pix.cidade, valor: pg.valor, txid: pg.txid })).then(() => aviso('Código PIX copiado! Cole no aplicativo do seu banco.', 'ok'));
+    const fp = $('#f-paguei'); if (fp) fp.onsubmit = async e => { e.preventDefault(); await ocupado(fp.querySelector('button'), async () => { await Dados.informarPagamento(fp.obs.value.trim()); aviso('Obrigado! Vamos conferir seu pagamento.', 'ok'); continuar(); }); };
+    const rn = $('#renovar'); if (rn) rn.onclick = () => ocupado(rn, async () => { await Dados.renovar(); continuar(); });
+    const fc = $('#f-cod'); if (fc) { const v = ligarForm(fc, { codigo: { mascara: x => x.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12).replace(/(.{4})(?=.)/g, '$1-'), valida: x => /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(x) ? '' : 'O código tem 12 letras e números.' } });
+      fc.onsubmit = async e => { e.preventDefault(); if (!v.validar()) return; await ocupado(fc.querySelector('button'), async () => { const r = await Dados.usarCodigo(fc.codigo.value); if (!r.ok) return v.erro('codigo', r.erro); UI.confete(); aviso('Acesso liberado! Bem-vindo ao Prumo.', 'ok'); continuar(); }); }; }
+    const sm = $('#simular'); if (sm) sm.onclick = async () => { await Dados.adm.confirmar(pg.id, true); UI.confete(); continuar(); };
+    $('#atualizar').onclick = () => continuar();
+    $('#sair-pg').onclick = () => sair();
+  }
+
+  // Decide o que mostrar depois de entrar: aplicativo liberado ou tela de pagamento
+  async function continuar() {
+    let sit;
+    try { sit = await Dados.situacao(); } catch (e) { await Dados.sair(); return telaLogin(e.message); }
+    if (!sit || sit.status === 'sem_perfil') { await Dados.sair(); return telaLogin('Esta conta não pertence ao Prumo.'); }
+    if (!sit.liberado) return telaPagamento(sit);
+    estado.situacao = sit;
+    abrirApp();
   }
 
   function telaLogin(msg) {
@@ -110,7 +228,7 @@ const App = (() => {
         <button class="bt bt-pri bt-bloco" type="submit">Entrar</button>
       </form>
       <div style="display:flex;justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:6px">
-        <button class="bt bt-link" id="ir-rec">Esqueci minha senha</button><button class="bt bt-link" id="ir-cad">Criar conta grátis</button></div>${SELO}`);
+        <button class="bt bt-link" id="ir-rec">Esqueci minha senha</button><button class="bt bt-link" id="ir-cad">Criar conta</button></div>${SELO}`);
     const f = $('#f-login');
     const v = ligarForm(f, { cpf: { mascara: V.mascaras.cpf, valida: x => V.cpf(x) ? '' : 'CPF inválido.' } });
     const ult = localStorage.getItem('prumo_ultimo_cpf'); if (ult) { f.cpf.value = V.mascaras.cpf(ult); }
@@ -122,10 +240,10 @@ const App = (() => {
         const r = await Dados.entrar(f.cpf.value, f.senha.value);
         if (!r.ok) { v.erro('senha', r.erro); f.senha.select(); return; }
         localStorage.setItem('prumo_ultimo_cpf', V.dig(f.cpf.value));
-        r.mfa ? telaMfa() : abrirApp();
+        r.mfa ? telaMfa() : continuar();
       });
     });
-    $('#ir-cad').onclick = telaCadastro; $('#ir-rec').onclick = telaRecuperar;
+    $('#ir-cad').onclick = () => telaCadastro('pix'); $('#ir-rec').onclick = telaRecuperar;
   }
 
   function telaMfa() {
@@ -140,15 +258,23 @@ const App = (() => {
       e.preventDefault(); if (!v.validar()) return;
       await ocupado(f.querySelector('button'), async () => {
         const r = await Dados.verificarMfa(f.codigo.value);
-        r.ok ? abrirApp() : (v.erro('codigo', r.erro), f.codigo.select());
+        r.ok ? continuar() : (v.erro('codigo', r.erro), f.codigo.select());
       });
     });
     $('#mfa-volta').onclick = async () => { await Dados.sair(); telaLogin(); };
   }
 
-  function telaCadastro() {
+  async function telaCadastro(modo = 'pix') {
+    let cfg = { preco: 0, meses: 12, aberto: true };
+    try { cfg = await Dados.configPublica(); } catch { }
+    if (!cfg.aberto && modo === 'pix') modo = 'codigo';
+    const per = !cfg.meses ? 'vitalício' : cfg.meses === 12 ? '1 ano' : cfg.meses + (cfg.meses === 1 ? ' mês' : ' meses');
     telaAcesso(`<h2>Criar conta</h2><p class="sub">Leva 1 minuto. Todos os dados são conferidos.</p>${AVISO_DEMO}
+      <div class="escolha" role="group" aria-label="Forma de acesso">
+        <button type="button" data-modo="pix" class="${modo === 'pix' ? 'ativo' : ''}" ${cfg.aberto ? '' : 'disabled title="Vendas pausadas"'}><b>💠 Pagar com PIX</b><small>${esc(UI.moedaTxt(cfg.preco))} · ${esc(per)}</small></button>
+        <button type="button" data-modo="codigo" class="${modo === 'codigo' ? 'ativo' : ''}"><b>🎟️ Tenho um código</b><small>Convite gratuito, uso único</small></button></div>
       <form id="f-cad" novalidate>
+        <div id="cx-convite" class="${modo === 'codigo' ? '' : 'oculto'}">${campo({ nome: 'convite', rotulo: 'Código de convite', obrig: modo === 'codigo', attrs: 'autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX"' })}</div>
         ${campo({ nome: 'nome', rotulo: 'Nome completo', obrig: true, max: 120, attrs: 'autocomplete="name"' })}
         <div class="grade-2">${campo({ nome: 'cpf', rotulo: 'CPF', obrig: true, attrs: 'inputmode="numeric" autocomplete="username" placeholder="000.000.000-00"' })}
         ${campo({ nome: 'nascimento', rotulo: 'Nascimento', tipo: 'date', obrig: true, attrs: `max="${UI.hoje()}" min="1900-01-01"` })}</div>
@@ -159,9 +285,15 @@ const App = (() => {
         ${campo({ nome: 'senha2', rotulo: 'Repita a senha', tipo: 'senha', obrig: true, auto: 'new-password' })}
         <div data-campo="termos"><label class="check" style="margin-bottom:2px"><input type="checkbox" name="termos"> <span>Li e aceito os <a href="#" id="ver-termos">termos de uso e a política de privacidade</a>.</span></label><small class="msg neg peq"></small></div><div style="height:12px"></div>
         ${Dados.nuvem ? '' : '<label class="check"><input type="checkbox" name="exemplo" checked> <span>Preencher com dados de exemplo (só na demonstração)</span></label>'}
-        <button class="bt bt-pri bt-bloco" type="submit">Criar minha conta</button>
+        <button class="bt bt-pri bt-bloco bt-grande" type="submit" id="b-criar">${modo === 'codigo' ? 'Criar minha conta' : 'Criar conta e ir para o pagamento'}</button>
       </form><button class="bt bt-link" id="ir-login" style="margin-top:10px">Já tenho conta — entrar</button>${SELO}`);
     const f = $('#f-cad');
+    $$('[data-modo]').forEach(b => b.addEventListener('click', () => {
+      modo = b.dataset.modo; $$('[data-modo]').forEach(x => x.classList.toggle('ativo', x === b));
+      $('#cx-convite').classList.toggle('oculto', modo !== 'codigo'); f.convite.required = modo === 'codigo';
+      $('#b-criar').textContent = modo === 'codigo' ? 'Criar minha conta' : 'Criar conta e ir para o pagamento';
+      if (modo === 'codigo') f.convite.focus();
+    }));
     const extras = () => [V.dig(f.cpf.value), f.nascimento.value.replace(/-/g, ''), ...f.nome.value.toLowerCase().split(/\s+/).filter(p => p.length >= 4), f.email.value.split('@')[0]];
     const v = ligarForm(f, {
       nome: { valida: x => V.nome(x) ? '' : 'Informe nome e sobrenome, sem números ou símbolos.' },
@@ -172,6 +304,7 @@ const App = (() => {
       senha: { valida: x => V.senha(x, extras()) ? '' : 'A senha ainda não cumpre todas as regras abaixo.' },
       senha2: { valida: x => x === f.senha.value ? '' : 'As senhas não são iguais.' },
       termos: { sempre: true, valida: () => f.termos.checked ? '' : 'É preciso aceitar os termos.' },
+      convite: { mascara: x => x.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12).replace(/(.{4})(?=.)/g, '$1-'), valida: x => modo !== 'codigo' || /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(x) ? '' : 'O código tem 12 letras e números.' },
     });
     const atualizaSenha = () => {
       $('.forca').dataset.n = f.senha.value ? Math.max(1, V.senhaForca(f.senha.value)) : 0;
@@ -184,10 +317,12 @@ const App = (() => {
       e.preventDefault(); if (!v.validar()) return;
       const d = v.valores();
       await ocupado(f.querySelector('button[type=submit]'), async () => {
-        const r = await Dados.cadastrar({ ...d, exemplo: !!d.exemplo });
+        if (modo === 'codigo') { const c = await Dados.verificarConvite(d.convite); if (!c.ok) { v.erro('convite', c.erro); f.convite.focus(); return; } }
+        const r = await Dados.cadastrar({ ...d, convite: modo === 'codigo' ? d.convite : null, exemplo: !!d.exemplo });
         if (!r.ok) { aviso(r.erro, 'erro'); return; }
         localStorage.setItem('prumo_ultimo_cpf', V.dig(d.cpf));
-        mostrarCodigo(r.codigo, true, () => abrirApp());
+        if (modo === 'codigo') UI.confete();
+        mostrarCodigo(r.codigo, true, () => continuar());
       });
     });
   }
@@ -255,8 +390,9 @@ const App = (() => {
   const MENU = [
     ['painel', 'Painel', 'painel'], ['lancamentos', 'Lançamentos', 'lanc'], ['contas', 'Contas e cartões', 'contas'], ['agenda', 'Contas a pagar', 'agenda'],
     ['orcamentos', 'Orçamentos', 'orc'], ['metas', 'Metas', 'metas'], ['relatorios', 'Relatórios', 'relat'],
-    '-', ['cadastros', 'Categorias e favorecidos', 'cad'], ['importar', 'Importar extrato', 'importar'], ['simuladores', 'Simuladores', 'simul'], ['perfil', 'Perfil e segurança', 'perfil'],
+    '-', ['cadastros', 'Categorias e favorecidos', 'cad'], ['importar', 'Importar extrato', 'importar'], ['simuladores', 'Simuladores', 'simul'], ['perfil', 'Perfil e segurança', 'perfil'], ['admin', 'Administração', 'escudo'],
   ];
+  const menuVisivel = () => MENU.filter(m => m === '-' || m[0] !== 'admin' || db.perfil?.admin);
   const NAV_BAIXO = [['painel', 'Painel', 'painel'], ['lancamentos', 'Lançamentos', 'lanc'], ['agenda', 'A pagar', 'agenda'], ['contas', 'Contas', 'contas']];
 
   async function abrirApp() {
@@ -268,9 +404,9 @@ const App = (() => {
     estado.privado = !!p.ocultar; document.body.classList.toggle('privado', estado.privado);
     raiz().innerHTML = `<div class="app">
       <nav class="menu" aria-label="Menu principal"><a class="marca" href="#/painel"><img src="img/logo.svg" alt=""><b>prumo<i>.</i></b></a>
-        ${MENU.map(m => m === '-' ? '<div class="sep"></div>' : `<a href="#/${m[0]}" data-tela="${m[0]}">${ic(m[2])}<span>${m[1]}</span></a>`).join('')}
+        ${menuVisivel().map(m => m === '-' ? '<div class="sep"></div>' : `<a href="#/${m[0]}" data-tela="${m[0]}">${ic(m[2])}<span>${m[1]}</span></a>`).join('')}
         <a href="#" id="m-sair">${ic('sair')}<span>Sair</span></a>
-        <div class="rodape">${Dados.nuvem ? '🔒 Dados na nuvem, protegidos' : '⚠️ Modo demonstração'}<br>Prumo · versão 1.0</div></nav>
+        <div class="rodape">${Dados.nuvem ? '🔒 Dados na nuvem, protegidos' : '⚠️ Modo demonstração'}<br>Prumo · versão 2.0</div></nav>
       <div class="principal"><header class="topo"><a class="marca" href="#/painel"><img src="img/logo.svg" alt="Prumo"><b>prumo</b></a><h1 id="titulo"></h1>
         <button class="bt bt-icone" id="b-olho" title="Esconder/mostrar valores" aria-label="Esconder ou mostrar valores">${ic(estado.privado ? 'olhoF' : 'olho')}</button>
         <button class="avatar" id="b-perfil" title="Perfil" aria-label="Perfil">${esc((db.perfil.nome || '?').trim()[0].toUpperCase())}</button></header>
@@ -282,23 +418,25 @@ const App = (() => {
     $('#b-perfil').onclick = () => (location.hash = '#/perfil');
     $('#b-olho').onclick = () => { estado.privado = !estado.privado; document.body.classList.toggle('privado', estado.privado); $('#b-olho').innerHTML = ic(estado.privado ? 'olhoF' : 'olho'); };
     $('#fab').onclick = () => Telas.formLancamento();
-    $('#b-mais').onclick = () => janela({ titulo: 'Mais opções', corpo: `<div class="lista">${MENU.filter(m => m !== '-' && !NAV_BAIXO.some(n => n[0] === m[0])).map(m => `<a class="item clicavel" href="#/${m[0]}" style="text-decoration:none;color:inherit"><span class="ic" style="background:var(--petroleo-cla);color:var(--petroleo)">${ic(m[2])}</span><span class="meio"><b>${m[1]}</b></span></a>`).join('')}
+    $('#b-mais').onclick = () => janela({ titulo: 'Mais opções', corpo: `<div class="lista">${menuVisivel().filter(m => m !== '-' && !NAV_BAIXO.some(n => n[0] === m[0])).map(m => `<a class="item clicavel" href="#/${m[0]}" style="text-decoration:none;color:inherit"><span class="ic" style="background:var(--petroleo-cla);color:var(--petroleo)">${ic(m[2])}</span><span class="meio"><b>${m[1]}</b></span></a>`).join('')}
       <a class="item clicavel" href="#" id="mm-sair" style="text-decoration:none;color:inherit"><span class="ic" style="background:var(--coral-cla);color:var(--coral)">${ic('sair')}</span><span class="meio"><b>Sair</b></span></a></div>`,
       aoAbrir: (c, fechar) => { c.querySelectorAll('a[href^="#/"]').forEach(a => a.addEventListener('click', fechar)); c.querySelector('#mm-sair').onclick = e => { e.preventDefault(); fechar(); sair(); }; } });
     iniciarInatividade();
     rota();
+    const ate = db.perfil.acesso_ate;   // aviso de renovação perto do vencimento
+    if (ate && UI.somaDias(UI.hoje(), 15) >= ate) setTimeout(() => aviso(`Seu acesso vence em ${UI.dataBR(ate)}. Renove em Perfil e segurança → Meu plano.`), 1500);
   }
 
   function aplicarTema(t) {
     const escuro = t === 'escuro' || (!t && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', escuro ? '#0C1418' : '#0E4A5A');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', escuro ? '#070F1E' : '#0B1B33');
   }
 
   function rota() {
     if (!db.perfil) return;
     const t = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'painel';
-    const fn = Telas[t] ? t : 'painel';
+    const fn = Telas[t] && (t !== 'admin' || db.perfil.admin) ? t : 'painel';
     estado.tela = fn;
     document.querySelectorAll('[data-tela]').forEach(a => a.classList.toggle('ativo', a.dataset.tela === fn));
     const item = MENU.find(m => m[0] === fn);
@@ -345,11 +483,11 @@ const App = (() => {
     try {
       const s = await Dados.sessaoAtual();
       if (s?.precisaMfa) return telaMfa();
-      if (s) return abrirApp();
+      if (s) return continuar();
     } catch { }
-    telaLogin();
+    vitrine();
   }
 
   return { estado, db, r2, soma, porId, calcFatura, saldoConta, saldoTotal, contasAtivas, faturas, faturaAtual, limiteUsado, fechamentoDe, doMes, resumoMes, mesesAte,
-    gastoCategoria, pendencias, nomeCat, corCat, iconeCat, origem, redesenhar, rota, sair, aplicarTema, mostrarCodigo, termos, iniciar };
+    gastoCategoria, pendencias, continuar, natureza, nomeCat, corCat, iconeCat, origem, redesenhar, rota, sair, aplicarTema, mostrarCodigo, termos, iniciar };
 })();

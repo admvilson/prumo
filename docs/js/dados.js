@@ -7,6 +7,7 @@ const Dados = (() => {
   const nuvem = !!(C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase);
   const sb = nuvem ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'prumo-sessao' },
+    db: { schema: 'prumo' },
   }) : null;
 
   const db = { perfil: null };
@@ -26,9 +27,12 @@ const Dados = (() => {
   };
 
   // =================== MODO DEMONSTRAÇÃO ===================
-  const DK = 'prumo_demo_v1';
+  const DK = 'prumo_demo_v2';
+  const novoDemo = () => ({ usuarios: [], dados: {}, sessao: null, pagamentos: [],
+    venda: { preco: 29.9, meses: 12, chave_pix: 'prumo.demonstracao@exemplo.com.br', recebedor: 'PRUMO DEMONSTRACAO', cidade: 'SALVADOR', whatsapp: null, aberto: true },
+    codigos: [{ codigo: 'DEMO-PRUM-2026', meses: 12, obs: 'Código de demonstração', criado_em: new Date().toISOString(), usado_por: null, usado_em: null, cancelado: false }] });
   const demo = {
-    ler() { try { return JSON.parse(localStorage.getItem(DK)) || { usuarios: [], dados: {}, sessao: null }; } catch { return { usuarios: [], dados: {}, sessao: null }; } },
+    ler() { try { return JSON.parse(localStorage.getItem(DK)) || novoDemo(); } catch { return novoDemo(); } },
     gravar(s) { localStorage.setItem(DK, JSON.stringify(s)); },
     async hash(t) {
       const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('prumo:' + t));
@@ -40,7 +44,8 @@ const Dados = (() => {
 
   function semente(uid) {
     const agora = new Date().toISOString();
-    const cat = (nome, tipo, grupo, cor, icone) => ({ id: uuid(), user_id: uid, nome, tipo, grupo, cor, icone, ativa: true, criado_em: agora });
+    const FIXOS = ['Salário', 'Moradia', 'Saúde', 'Educação', 'Contas da casa', 'Assinaturas', 'Investimentos', 'Dívidas e juros'];
+    const cat = (nome, tipo, grupo, cor, icone) => ({ id: uuid(), user_id: uid, nome, tipo, grupo, natureza: FIXOS.includes(nome) ? 'fixo' : 'variavel', cor, icone, ativa: true, criado_em: agora });
     const categorias = [
       cat('Salário', 'receita', null, '#1E9E6A', '💼'), cat('Renda extra', 'receita', null, '#2BB3A3', '✨'),
       cat('Rendimentos', 'receita', null, '#3A7BD5', '📈'), cat('Outras receitas', 'receita', null, '#7A8B94', '➕'),
@@ -162,28 +167,137 @@ const Dados = (() => {
     return { ok: true };
   }
 
+  // Código de convite: confere antes de criar a conta (o banco confere de novo e usa uma única vez)
+  async function verificarConvite(cod) {
+    cod = String(cod || '').toUpperCase().trim();
+    if (nuvem) { const { data, error } = await sb.rpc('verificar_codigo', { p_codigo: cod }); return error ? { ok: false, erro: msgErro(error) } : data; }
+    const c = demo.ler().codigos.find(x => x.codigo === cod && !x.usado_por && !x.cancelado);
+    return c ? { ok: true, meses: c.meses } : { ok: false, erro: 'Código inválido ou já utilizado.' };
+  }
+
+  async function configPublica() {
+    if (nuvem) { const { data } = await sb.rpc('config_publica'); return data || { preco: 0, meses: 12, aberto: false }; }
+    const v = demo.ler().venda; return { preco: v.preco, meses: v.meses, aberto: v.aberto && !!v.chave_pix, whatsapp: v.whatsapp };
+  }
+
+  const txidLocal = () => 'PRUMO' + gerarCodigoLocal().replace(/-/g, '').slice(0, 14);
+  const somaMeses = (base, m) => { const d = new Date(Math.max(Date.now(), base ? new Date(base + 'T12:00').getTime() : 0)); d.setMonth(d.getMonth() + m); return d.toISOString().slice(0, 10); };
+
   async function cadastrar(p) {
     const cpf = V.dig(p.cpf), telefone = V.dig(p.telefone), email = p.email.trim().toLowerCase();
+    const codigo = p.convite ? p.convite.toUpperCase().trim() : null;
     if (nuvem) {
-      const { data, error } = await sb.auth.signUp({ email, password: p.senha, options: { data: { nome: p.nome.trim(), cpf, telefone, nascimento: p.nascimento } } });
-      if (error) return { ok: false, erro: msgErro(error) };
-      if (!data.session) return { ok: false, erro: 'Conta criada, mas o banco pede confirmação por e-mail. Avise o administrador para desligar "Confirm email".' };
+      const { data, error } = await sb.auth.signUp({ email, password: p.senha, options: { data: { app: 'prumo', nome: p.nome.trim(), cpf, telefone, nascimento: p.nascimento, ...(codigo ? { codigo } : {}) } } });
+      if (error) return { ok: false, erro: /Database error/i.test(error.message) ? (codigo ? 'Não foi possível criar a conta: o código já foi usado, ou CPF/e-mail já estão cadastrados.' : 'Não foi possível criar a conta: CPF ou e-mail já cadastrado.') : msgErro(error) };
+      if (!data.session) return { ok: false, erro: 'Conta criada, mas o banco pede confirmação por e-mail. Avise o administrador.' };
       const c = await sb.rpc('gerar_codigo_recuperacao');
       return { ok: true, codigo: c.data };
     }
     const s = demo.ler();
     if (s.usuarios.some(u => u.cpf === cpf || u.email === email)) return { ok: false, erro: 'Já existe um cadastro com esse CPF ou e-mail.' };
-    const id = uuid();
-    const codigo = gerarCodigoLocal();
-    s.usuarios.push({ id, cpf, email, senha: await demo.hash(p.senha), rec: await demo.hash(codigo.replace(/-/g, '')), recEm: new Date().toISOString() });
+    let conv = null;
+    if (codigo) { conv = s.codigos.find(x => x.codigo === codigo && !x.usado_por && !x.cancelado); if (!conv) return { ok: false, erro: 'Código inválido ou já utilizado.' }; }
+    const id = uuid(), rec = gerarCodigoLocal(), agora = new Date().toISOString();
+    s.usuarios.push({ id, cpf, email, senha: await demo.hash(p.senha), rec: await demo.hash(rec.replace(/-/g, '')), recEm: agora });
     s.dados[id] = semente(id);
-    s.dados[id].perfil = { id, nome: p.nome.trim(), cpf, email, telefone, nascimento: p.nascimento || null, prefs: {}, criado_em: new Date().toISOString() };
+    const primeiro = s.usuarios.length === 1;   // na demonstração, a 1ª conta vira administradora para testar o painel
+    s.dados[id].perfil = { id, nome: p.nome.trim(), cpf, email, telefone, nascimento: p.nascimento || null, prefs: {}, criado_em: agora,
+      status: conv ? 'ativo' : 'pendente', acesso_ate: conv ? (conv.meses ? somaMeses(null, conv.meses) : null) : null, admin: primeiro, origem: conv ? 'codigo' : 'pix' };
+    if (conv) { conv.usado_por = id; conv.usado_em = agora; }
+    else s.pagamentos.push({ id: uuid(), user_id: id, txid: txidLocal(), valor: s.venda.preco, meses: s.venda.meses, status: 'aguardando', criado_em: agora });
     if (p.exemplo) exemplo(id, s.dados[id]);
     s.sessao = id;
-    demoAudit(s, id, 'Conta criada');
+    demoAudit(s, id, conv ? 'Conta criada com código de acesso' : 'Conta criada (aguardando pagamento)');
     demo.gravar(s);
-    return { ok: true, codigo };
+    return { ok: true, codigo: rec };
   }
+
+  // ---------- Situação do acesso e pagamento ----------
+  async function situacao() {
+    if (nuvem) { const { data, error } = await sb.rpc('minha_situacao'); if (error) throw new Error(msgErro(error)); return data; }
+    const s = demo.ler(), p = s.dados[s.sessao]?.perfil; if (!p) return null;
+    const pg = [...s.pagamentos].reverse().find(x => x.user_id === p.id && ['aguardando', 'informado'].includes(x.status));
+    return { status: p.status, acesso_ate: p.acesso_ate, admin: p.admin, liberado: p.status === 'ativo' && (!p.acesso_ate || p.acesso_ate >= hoje()),
+      pagamento: pg || null, pix: { chave: s.venda.chave_pix, recebedor: s.venda.recebedor, cidade: s.venda.cidade, whatsapp: s.venda.whatsapp } };
+  }
+  async function informarPagamento(obs) {
+    if (nuvem) { const { error } = await sb.rpc('informar_pagamento', { p_obs: obs || null }); if (error) throw new Error(msgErro(error)); return; }
+    const s = demo.ler(); s.pagamentos.forEach(x => { if (x.user_id === s.sessao && x.status === 'aguardando') { x.status = 'informado'; x.informado_em = new Date().toISOString(); x.obs_cliente = obs || null; } }); demo.gravar(s);
+  }
+  async function renovar() {
+    if (nuvem) { const { error } = await sb.rpc('renovar_acesso'); if (error) throw new Error(msgErro(error)); return; }
+    const s = demo.ler();
+    if (!s.pagamentos.some(x => x.user_id === s.sessao && ['aguardando', 'informado'].includes(x.status)))
+      s.pagamentos.push({ id: uuid(), user_id: s.sessao, txid: txidLocal(), valor: s.venda.preco, meses: s.venda.meses, status: 'aguardando', criado_em: new Date().toISOString() });
+    demo.gravar(s);
+  }
+  async function usarCodigo(cod) {
+    cod = String(cod || '').toUpperCase().trim();
+    if (nuvem) { const { data, error } = await sb.rpc('usar_codigo', { p_codigo: cod }); return error ? { ok: false, erro: msgErro(error) } : data; }
+    const s = demo.ler(), c = s.codigos.find(x => x.codigo === cod && !x.usado_por && !x.cancelado);
+    if (!c) return { ok: false, erro: 'Código inválido ou já utilizado.' };
+    const p = s.dados[s.sessao].perfil;
+    c.usado_por = p.id; c.usado_em = new Date().toISOString();
+    p.status = 'ativo'; p.acesso_ate = c.meses ? somaMeses(p.acesso_ate, c.meses) : null;
+    s.pagamentos.forEach(x => { if (x.user_id === p.id && ['aguardando', 'informado'].includes(x.status)) x.status = 'cancelado'; });
+    demoAudit(s, p.id, 'Acesso liberado com código'); demo.gravar(s); return { ok: true };
+  }
+
+  // ---------- Administrador (não vê as finanças de ninguém) ----------
+  const rpcAdm = async (nome, params) => { const { data, error } = await sb.rpc(nome, params); if (error) throw new Error(msgErro(error)); return data; };
+  const adm = {
+    async resumo() {
+      if (nuvem) return rpcAdm('adm_resumo');
+      const s = demo.ler(), ps = Object.values(s.dados).map(d => d.perfil), h = hoje(), em15 = new Date(Date.now() + 15 * 864e5).toISOString().slice(0, 10);
+      const conf = s.pagamentos.filter(x => x.status === 'confirmado'), mes = h.slice(0, 7);
+      return { ativos: ps.filter(p => p.status === 'ativo' && (!p.acesso_ate || p.acesso_ate >= h)).length, pendentes: ps.filter(p => p.status === 'pendente').length,
+        vencendo: ps.filter(p => p.status === 'ativo' && p.acesso_ate && p.acesso_ate >= h && p.acesso_ate <= em15).length, vencidos: ps.filter(p => p.status === 'ativo' && p.acesso_ate && p.acesso_ate < h).length,
+        a_confirmar: s.pagamentos.filter(x => ['aguardando', 'informado'].includes(x.status)).length, receita_total: conf.reduce((a, x) => a + x.valor, 0),
+        receita_mes: conf.filter(x => (x.confirmado_em || '').startsWith(mes)).reduce((a, x) => a + x.valor, 0), codigos_livres: s.codigos.filter(c => !c.usado_por && !c.cancelado).length, config: s.venda };
+    },
+    async usuarios() {
+      if (nuvem) return rpcAdm('adm_usuarios');
+      const s = demo.ler(); return Object.values(s.dados).map(d => ({ ...d.perfil, ultimo_acesso: d.auditoria.find(a => a.acao === 'Entrada no sistema')?.momento || null })).reverse();
+    },
+    async pagamentos() {
+      if (nuvem) return rpcAdm('adm_pagamentos');
+      const s = demo.ler(); return [...s.pagamentos].reverse().map(g => { const p = s.dados[g.user_id]?.perfil || {}; return { ...g, nome: p.nome, cpf: p.cpf, telefone: p.telefone }; })
+        .sort((a, b) => (['aguardando', 'informado'].includes(b.status) - ['aguardando', 'informado'].includes(a.status)));
+    },
+    async confirmar(id, aprovar) {
+      if (nuvem) return rpcAdm('adm_confirmar_pagamento', { p_id: id, p_aprovar: aprovar });
+      const s = demo.ler(), g = s.pagamentos.find(x => x.id === id && ['aguardando', 'informado'].includes(x.status)); if (!g) return { ok: false, erro: 'Já tratado.' };
+      g.status = aprovar ? 'confirmado' : 'recusado'; g.confirmado_em = new Date().toISOString();
+      if (aprovar) { const p = s.dados[g.user_id].perfil; if (p.status !== 'bloqueado') p.status = 'ativo'; p.acesso_ate = g.meses ? somaMeses(p.acesso_ate, g.meses) : null; demoAudit(s, p.id, 'Pagamento confirmado: acesso liberado'); }
+      demo.gravar(s); return { ok: true };
+    },
+    async gerarCodigos(qtd, meses, obs) {
+      if (nuvem) return rpcAdm('adm_gerar_codigos', { p_qtd: qtd, p_meses: meses, p_obs: obs || null });
+      const s = demo.ler(), novos = Array.from({ length: qtd }, () => gerarCodigoLocal().slice(0, 14));
+      novos.forEach(c => s.codigos.unshift({ codigo: c, meses, obs: obs || null, criado_em: new Date().toISOString(), usado_por: null, usado_em: null, cancelado: false }));
+      demo.gravar(s); return novos;
+    },
+    async codigos() {
+      if (nuvem) return rpcAdm('adm_codigos');
+      const s = demo.ler(); return s.codigos.map(c => ({ ...c, usado_nome: c.usado_por ? s.dados[c.usado_por]?.perfil?.nome : null }));
+    },
+    async cancelarCodigo(cod) {
+      if (nuvem) return rpcAdm('adm_cancelar_codigo', { p_codigo: cod });
+      const s = demo.ler(), c = s.codigos.find(x => x.codigo === cod && !x.usado_por); if (c) c.cancelado = true; demo.gravar(s);
+    },
+    async acaoUsuario(id, acao, meses = 0) {
+      if (nuvem) return rpcAdm('adm_usuario_acao', { p_id: id, p_acao: acao, p_meses: meses });
+      const s = demo.ler(), p = s.dados[id]?.perfil; if (!p) return { ok: false, erro: 'Não encontrado.' };
+      if (id === s.sessao && acao === 'bloquear') return { ok: false, erro: 'Você não pode bloquear a si mesmo.' };
+      if (acao === 'bloquear') p.status = 'bloqueado'; else if (acao === 'desbloquear') p.status = 'ativo';
+      else if (acao === 'estender') { p.status = 'ativo'; p.acesso_ate = meses ? somaMeses(p.acesso_ate, meses) : null; }
+      demo.gravar(s); return { ok: true };
+    },
+    async salvarConfig(cfg) {
+      if (nuvem) return rpcAdm('adm_salvar_config', { p: cfg });
+      const s = demo.ler(); s.venda = { ...s.venda, ...cfg, preco: Number(cfg.preco), meses: Number(cfg.meses) }; demo.gravar(s); return { ok: true };
+    },
+  };
 
   function gerarCodigoLocal() {
     const alf = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(16));
@@ -405,6 +519,6 @@ const Dados = (() => {
     return { ok: true };
   }
 
-  return { nuvem, db, sessaoAtual, entrar, verificarMfa, cadastrar, sair, redefinir, trocarSenha, novoCodigo, temCodigo, mfa,
+  return { nuvem, db, sessaoAtual, entrar, verificarMfa, cadastrar, verificarConvite, configPublica, situacao, informarPagamento, renovar, usarCodigo, adm, sair, redefinir, trocarSenha, novoCodigo, temCodigo, mfa,
     carregar, inserir, atualizar, excluir, salvarPerfil, auditoria, evento, excluirConta, msgErro, uuid, hoje };
 })();

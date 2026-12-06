@@ -7,7 +7,7 @@ function Desenhar([int]$t, [string]$arquivo, [bool]$mascara) {
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = 'AntiAlias'; $g.Clear([System.Drawing.Color]::Transparent)
   $s = $t / 64.0
-  $fundo = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.PointF 0,0), (New-Object System.Drawing.PointF $t,$t), ([System.Drawing.ColorTranslator]::FromHtml('#13647A')), ([System.Drawing.ColorTranslator]::FromHtml('#0A3340'))
+  $fundo = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.PointF 0,0), (New-Object System.Drawing.PointF $t,$t), ([System.Drawing.ColorTranslator]::FromHtml('#22487F')), ([System.Drawing.ColorTranslator]::FromHtml('#0B1B33'))
   if ($mascara) { $g.FillRectangle($fundo, 0, 0, $t, $t); $s = $t / 64.0 * 0.78; $off = ($t - 64 * $s) / 2 } else {
     $r = 15 * $s; $p = New-Object System.Drawing.Drawing2D.GraphicsPath
     $p.AddArc(0, 0, 2*$r, 2*$r, 180, 90); $p.AddArc($t-2*$r, 0, 2*$r, 2*$r, 270, 90); $p.AddArc($t-2*$r, $t-2*$r, 2*$r, 2*$r, 0, 90); $p.AddArc(0, $t-2*$r, 2*$r, 2*$r, 90, 90); $p.CloseFigure()

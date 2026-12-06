@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#0E4A5A">
+  <meta name="theme-color" content="#0B1B33">
   <meta name="description" content="Prumo — controle financeiro pessoal: contas, cartões, orçamentos, metas e relatórios.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Prumo">
@@ -14,18 +14,20 @@
   <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="img/icone-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/app.css?v=1.0.0">
+  <link rel="stylesheet" href="css/app.css?v=2.0.0">
 </head>
 <body>
   <div id="raiz"><div class="carregando"><img src="img/logo.svg" alt=""><span>Abrindo o Prumo…</span></div></div>
   <noscript><p style="padding:20px">O Prumo precisa do JavaScript ligado no navegador.</p></noscript>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-  <script src="js/config.js?v=1.0.0"></script>
-  <script src="js/valida.js?v=1.0.0"></script>
-  <script src="js/ui.js?v=1.0.0"></script>
-  <script src="js/dados.js?v=1.0.0"></script>
-  <script src="js/app.js?v=1.0.0"></script>
-  <script src="js/telas.js?v=1.0.0"></script>
-  <script src="js/inicio.js?v=1.0.0"></script>
+  <script src="js/config.js?v=2.0.0"></script>
+  <script src="js/valida.js?v=2.0.0"></script>
+  <script src="js/ui.js?v=2.0.0"></script>
+  <script src="js/vendor/qrcode.js?v=2.0.0"></script>
+  <script src="js/pix.js?v=2.0.0"></script>
+  <script src="js/dados.js?v=2.0.0"></script>
+  <script src="js/app.js?v=2.0.0"></script>
+  <script src="js/telas.js?v=2.0.0"></script>
+  <script src="js/inicio.js?v=2.0.0"></script>
 </body>
 </html>

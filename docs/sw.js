@@ -1,7 +1,7 @@
 /* Prumo — service worker: guarda só os arquivos do aplicativo (nunca os dados financeiros) para abrir rápido e funcionar com internet fraca */
-const VERSAO = 'prumo-1.0.0';
-const ARQUIVOS = ['./', 'index.html', 'css/app.css?v=1.0.0', 'js/config.js?v=1.0.0', 'js/valida.js?v=1.0.0', 'js/ui.js?v=1.0.0', 'js/dados.js?v=1.0.0',
-  'js/app.js?v=1.0.0', 'js/telas.js?v=1.0.0', 'js/inicio.js?v=1.0.0', 'img/logo.svg', 'img/icone-192.png', 'manifest.webmanifest'];
+const VERSAO = 'prumo-2.0.0';
+const ARQUIVOS = ['./', 'index.html', 'css/app.css?v=2.0.0', 'js/config.js?v=2.0.0', 'js/valida.js?v=2.0.0', 'js/ui.js?v=2.0.0', 'js/vendor/qrcode.js?v=2.0.0', 'js/pix.js?v=2.0.0', 'js/dados.js?v=2.0.0',
+  'js/app.js?v=2.0.0', 'js/telas.js?v=2.0.0', 'js/inicio.js?v=2.0.0', 'fontes/inter.woff2', 'fontes/manrope.woff2', 'img/logo.svg', 'img/icone-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

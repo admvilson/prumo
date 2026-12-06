@@ -160,13 +160,13 @@ const UI = (() => {
     const soma = itens.reduce((s, i) => s + i.valor, 0);
     if (!soma) return '<div class="vazio">Sem dados no período.</div>';
     const R = 70, r = 46, cx = 90, cy = 90; let a = -Math.PI / 2;
-    const arcos = itens.map(i => {
+    const arcos = itens.map((i, k) => {
       const ang = (i.valor / soma) * Math.PI * 2, a2 = a + ang - (itens.length > 1 ? .012 : 0);
       const g = ang > Math.PI ? 1 : 0;
       const p = (rad, raio) => `${cx + raio * Math.cos(rad)},${cy + raio * Math.sin(rad)}`;
       const d = itens.length === 1 ? `M${cx},${cy - R}A${R},${R} 0 1 1 ${cx - .01},${cy - R}L${cx - .01},${cy - r}A${r},${r} 0 1 0 ${cx},${cy - r}Z`
         : `M${p(a, R)}A${R},${R} 0 ${g} 1 ${p(a2, R)}L${p(a2, r)}A${r},${r} 0 ${g} 0 ${p(a, r)}Z`;
-      a += ang; return `<path d="${d}" fill="${esc(i.cor)}"><title>${esc(i.nome)}: ${esc(moedaTxt(i.valor))} (${pct(i.valor / soma)})</title></path>`;
+      a += ang; return `<path class="fatia" style="--i:${k}" d="${d}" fill="${esc(i.cor)}"><title>${esc(i.nome)}: ${esc(moedaTxt(i.valor))} (${pct(i.valor / soma)})</title></path>`;
     }).join('');
     return `<div class="graf"><svg viewBox="0 0 180 180" style="max-width:190px;margin:auto" role="img" aria-label="Gráfico de rosca">${arcos}
       <text x="90" y="84" text-anchor="middle" style="font-size:11px">${esc(rotulo)}</text>
@@ -182,7 +182,7 @@ const UI = (() => {
     for (let k = 0; k <= 3; k++) { const v = max * k / 3, y = esc2(v); linhas += `<line x1="40" x2="${W}" y1="${y}" y2="${y}" stroke="var(--borda)" stroke-dasharray="${k ? '3 4' : ''}"/><text x="34" y="${y + 4}" text-anchor="end" class="valor-sens">${esc(abrev(v))}</text>`; }
     const grupos = rotulos.map((r, i) => {
       const x0 = 40 + i * larg + (larg - bw * series.length - 4 * (series.length - 1)) / 2;
-      return series.map((s, j) => { const v = s.valores[i], y = esc2(v); return `<rect x="${x0 + j * (bw + 4)}" y="${y}" width="${bw}" height="${Math.max(0, H - pe - y)}" rx="4" fill="${s.cor}"><title>${esc(s.nome)} — ${esc(r)}: ${esc(moedaTxt(v))}</title></rect>`; }).join('')
+      return series.map((s, j) => { const v = s.valores[i], y = esc2(v); return `<rect style="--i:${i}" x="${x0 + j * (bw + 4)}" y="${y}" width="${bw}" height="${Math.max(0, H - pe - y)}" rx="4" fill="${s.cor}"><title>${esc(s.nome)} — ${esc(r)}: ${esc(moedaTxt(v))}</title></rect>`; }).join('')
         + `<text x="${40 + i * larg + larg / 2}" y="${H - 6}" text-anchor="middle">${esc(r)}</text>`;
     }).join('');
     const leg = series.map(s => `<span style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><i class="ponto" style="background:${s.cor}"></i>${esc(s.nome)}</span>`).join('');
@@ -208,6 +208,36 @@ const UI = (() => {
 
   const abrev = v => { const a = Math.abs(v); return (v < 0 ? '-' : '') + (a >= 1e6 ? (a / 1e6).toFixed(1).replace('.', ',') + 'mi' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1).replace('.', ',') + 'mil' : Math.round(a)); };
 
+  // Números que "contam" até o valor (prende o olhar e dá vida ao painel)
+  const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function contar(el, alvo, ms = 1100) {
+    if (!el) return;
+    if (semMovimento()) { el.textContent = moedaTxt(alvo); return; }
+    const ini = performance.now();
+    const passo = t => { const p = Math.min(1, (t - ini) / ms), e = 1 - Math.pow(1 - p, 4); el.textContent = moedaTxt(alvo * e); if (p < 1) requestAnimationFrame(passo); };
+    requestAnimationFrame(passo);
+  }
+  function animarNumeros(raiz = document) { raiz.querySelectorAll('[data-contar]').forEach(el => contar(el, +el.dataset.contar)); }
+
+  // Comemoração (meta batida, fatura paga, acesso liberado)
+  function confete(n = 90) {
+    if (semMovimento()) return;
+    const box = document.createElement('div'); box.className = 'confete';
+    const cores = ['#D4A537', '#F3D27A', '#16325C', '#2458C7', '#12A37C', '#E0524A'];
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('i');
+      c.style.cssText = `left:${Math.random() * 100}%;background:${cores[i % cores.length]};--d:${1.8 + Math.random() * 1.6}s;--dx:${(Math.random() - .5) * 240}px;--r:${(Math.random() - .5) * 1080}deg;animation-delay:${Math.random() * .4}s;width:${6 + Math.random() * 6}px`;
+      box.appendChild(c);
+    }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 4000);
+  }
+
+  // Brilho no ponto exato do toque nos botões
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest?.('.bt'); if (!b) return;
+    const r = b.getBoundingClientRect(); b.style.setProperty('--x', `${e.clientX - r.left}px`); b.style.setProperty('--y', `${e.clientY - r.top}px`);
+  }, { passive: true });
+
   function baixar(nome, conteudo, tipo = 'text/plain;charset=utf-8') {
     const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
     const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
@@ -215,5 +245,5 @@ const UI = (() => {
   }
 
   return { $, $$, esc, moeda, moedaTxt, valorEdit, pct, MESES, MES_CURTO, iso, hoje, paraData, somaMes, somaDias, dataBR, dataHoraBR, nomeMes, diaExtenso,
-    ic, aviso, janela, confirmar, escolher, campo, ligarForm, ocupado, rosca, barras, linha, abrev, baixar };
+    ic, aviso, janela, confirmar, escolher, campo, ligarForm, ocupado, rosca, barras, linha, abrev, baixar, contar, animarNumeros, confete };
 })();

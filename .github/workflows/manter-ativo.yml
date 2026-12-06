@@ -17,7 +17,7 @@ jobs:
           URL=$(grep -oP "SUPABASE_URL:\s*'\K[^']+" docs/js/config.js || true)
           KEY=$(grep -oP "SUPABASE_ANON_KEY:\s*'\K[^']+" docs/js/config.js || true)
           if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Banco ainda não configurado."; exit 0; fi
-          curl -sf -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}'
+          curl -sf -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Profile: prumo" -H "Content-Type: application/json" -d '{}'
       - name: Evitar que o GitHub desligue o robô (60 dias sem atividade)
         run: |
           if [ "$(date +%d)" = "01" ] || [ "$(date +%d)" = "02" ] || [ "$(date +%d)" = "03" ]; then
