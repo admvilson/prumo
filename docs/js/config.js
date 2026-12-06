@@ -4,7 +4,7 @@
    NUNCA coloque aqui a chave "service_role" / "secret".
    Com os dois campos vazios o aplicativo abre em MODO DEMONSTRAÇÃO (dados só neste aparelho). */
 window.PRUMO_CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: '',
+  SUPABASE_URL: 'https://amejpdxmshxboujokhyn.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_yfDiJYcsaWrLxIhk1ihK2Q_j4IplvvF',
   INATIVIDADE_MIN: 15,   // sai sozinho depois de X minutos sem uso (a pessoa pode mudar no perfil)
 };
