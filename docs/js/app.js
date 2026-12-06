@@ -144,7 +144,7 @@ const App = (() => {
         <div><span class="vt-selo entra">🔒 Proteção de nível bancário</span>
           <h1 class="entra" style="--i:1">Seu dinheiro, <em>no prumo.</em><br>Sem planilha, sem susto.</h1>
           <p class="lead entra" style="--i:2">O Prumo organiza contas, cartões, custos fixos e variáveis, metas e contas a pagar num só lugar, no computador e no celular. Você enxerga o mês inteiro antes dele acontecer.</p>
-          <div class="vt-acoes entra" style="--i:3"><button class="bt bt-ouro bt-grande" data-ir="cadastro">Quero organizar minhas finanças</button><button class="bt bt-claro bt-grande" data-ir="codigo">Tenho um código</button></div>
+          <div class="vt-acoes entra" style="--i:3"><button class="bt bt-ouro bt-grande" data-ir="cadastro">Quero organizar minhas finanças</button><button class="bt bt-claro bt-grande" data-ir="codigo">Tenho um código</button></div>${instalado() ? "" : `<button class="bt bt-link vt-instalar entra" style="--i:4" data-instalar>${ic("celular", 18)} Instalar o aplicativo no celular</button>`}
           <div class="vt-confia entra" style="--i:4"><span>✓ Sem anúncios</span><span>✓ Seus dados não são vendidos</span><span>✓ Funciona no celular</span></div></div>
         <div class="vt-tela entra" style="--i:2"><div class="vt-celular"><div class="tela">
           <div class="vt-mini escuro"><small>Saldo em contas</small><b data-conta="24732.39">R$ 0,00</b></div>
@@ -171,6 +171,7 @@ const App = (() => {
         <details class="revelar"><summary>E se eu esquecer a senha?</summary><p>Ao criar a conta você recebe um código de recuperação. Com ele e seu CPF você cria uma nova senha a qualquer momento.</p></details></div></section>
       <footer class="vt-rodape"><a class="marca" href="#" style="justify-content:center;margin-bottom:10px"><img src="img/logo.svg" alt=""><b style="color:#fff">prumo<i>.</i></b></a>Suas finanças no prumo. · <a href="#" id="vt-termos">Termos e privacidade</a>${Dados.nuvem ? '' : ' · Modo demonstração'}</footer></div>`;
     raiz().querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const d = b.dataset.ir; d === 'login' ? telaLogin() : telaCadastro(d === 'codigo' ? 'codigo' : 'pix'); }));
+    raiz().querySelectorAll('[data-instalar]').forEach(b => b.addEventListener('click', instalarApp));
     $('#vt-termos').onclick = e => { e.preventDefault(); termos(); };
     const obs = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('visivel'); obs.unobserve(x.target); } }), { threshold: .15 });
     raiz().querySelectorAll('.revelar').forEach(el => obs.observe(el));
@@ -399,13 +400,37 @@ const App = (() => {
     ['orcamentos', 'Orçamentos', 'orc'], ['metas', 'Metas e investimentos', 'metas'], ['relatorios', 'Relatórios', 'relat'],
     '-', ['cadastros', 'Categorias e favorecidos', 'cad'], ['importar', 'Importar extrato', 'importar'], ['simuladores', 'Simuladores', 'simul'], ['perfil', 'Perfil e segurança', 'perfil'], ['admin', 'Administração', 'escudo'],
   ];
-  const menuVisivel = () => MENU.filter(m => m === '-' || m[0] !== 'admin' || db.perfil?.admin);
+  // "Perfil e segurança" abre pela foto, no alto da tela, por isso não aparece no menu
+  const menuVisivel = () => MENU.filter(m => m === '-' || (m[0] !== 'perfil' && (m[0] !== 'admin' || db.perfil?.admin)));
   const NAV_BAIXO = [['painel', 'Painel', 'painel'], ['pagar', 'A pagar', 'pagar'], ['receber', 'A receber', 'receber'], ['contas', 'Contas', 'contas']];
   const ANTIGAS = { lancamentos: 'pagar', agenda: 'pagar' };   // endereços da versão anterior
 
+  // ---------- Instalar no celular ----------
+  // Android/Chrome avisa que dá para instalar (guardamos o aviso para o nosso botão); no iPhone é pelo Safari, à mão.
+  let pedidoInstalar = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
+  addEventListener('appinstalled', () => { pedidoInstalar = null; aviso('Prumo instalado! Procure o ícone na tela do celular.', 'ok'); });
+  function instalado() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+  async function instalarApp() {
+    if (pedidoInstalar) { const p = pedidoInstalar; pedidoInstalar = null; p.prompt(); try { await p.userChoice; } catch { } return; }
+    const ua = navigator.userAgent, iphone = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const dentroDeApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)|GSA\//i.test(ua);
+    const passo = (n, t) => `<div class="item"><span class="ic" style="background:var(--ouro-cla);color:var(--ouro-esc);font-weight:800">${n}</span><span class="meio"><b>${t}</b></span></div>`;
+    const link = location.origin + location.pathname;
+    let corpo;
+    if (dentroDeApp) corpo = `<div class="dica alerta"><span>⚠️</span><span>Você abriu o Prumo <b>dentro de outro aplicativo</b> (WhatsApp, Instagram…). Por aí não dá para instalar.</span></div>
+      <div class="lista">${passo(1, 'Copie o endereço do Prumo no botão abaixo')}${passo(2, iphone ? 'Abra o Safari e cole o endereço' : 'Abra o Google Chrome e cole o endereço')}${passo(3, 'Toque de novo em “Instalar o aplicativo no celular”')}</div>`;
+    else if (iphone) corpo = `<p class="sub">No iPhone a instalação é feita pelo <b>Safari</b>:</p><div class="lista">${passo(1, 'Abra este endereço no Safari (não no Chrome)')}${passo(2, 'Toque no botão Compartilhar ⬆️ (embaixo, no meio)')}${passo(3, 'Role e toque em “Adicionar à Tela de Início”')}${passo(4, 'Toque em “Adicionar”, no canto de cima')}</div>`;
+    else corpo = `<p class="sub">No Android, pelo <b>Google Chrome</b>:</p><div class="lista">${passo(1, 'Toque nos três pontinhos ⋮ no canto de cima')}${passo(2, 'Toque em “Instalar app” ou “Adicionar à tela inicial”')}${passo(3, 'Confirme em “Instalar”')}</div><p class="peq sub">Se a opção não aparecer, atualize o Chrome na Play Store e abra o endereço de novo.</p>`;
+    janela({ titulo: 'Instalar o Prumo no celular', corpo: `${corpo}<div class="acoes"><button class="bt bt-sec" id="copiar-end">${ic('copiar', 18)} Copiar endereço</button></div>`,
+      aoAbrir: (cx) => { cx.querySelector('#copiar-end').onclick = async () => { try { await navigator.clipboard.writeText(link); aviso('Endereço copiado.', 'ok'); } catch { aviso(link); } }; } });
+  }
+
   // Botão "+" só onde faz sentido lançar algo
   const FAB = { pagar: ['Nova despesa', 'fab-despesa', () => Telas.novaDespesa()], receber: ['Nova receita', 'fab-receita', () => Telas.novaReceita()],
-    painel: ['Lançar despesa ou receita', '', () => escolherLancamento()] };
+    painel: ['Lançar despesa ou receita', '', () => escolherLancamento()],
+    metas: ['Nova meta ou investimento', 'fab-meta', () => $('#n-meta')?.click()],
+    cadastros: ['Novo cadastro', '', () => ($('#n-cat') || $('#n-fav'))?.click()] };
   function escolherLancamento() {
     janela({ titulo: 'O que você quer lançar?', corpo: `<div class="escolha-lanc">
       <button class="cartao-lanc despesa" data-q="d"><span class="ico">${ic('pagar', 26)}</span><b>Despesa</b><small>Conta, compra ou pagamento</small></button>
@@ -431,6 +456,7 @@ const App = (() => {
         <div class="pp-id"><b>${esc(p.nome)}</b><small>${esc(p.email || '')}</small><span class="pp-plano ${p.admin ? 'adm' : ''}">${p.admin ? '🛡️' : '💎'} ${esc(nomePlano(p))}</span></div></div>
       <div class="pp-acoes"><button role="menuitem" id="pp-trocar">${ic('camera', 18)} ${p.prefs?.foto ? 'Trocar foto' : 'Colocar foto'}</button>
         ${p.prefs?.foto ? `<button role="menuitem" id="pp-tirar">${ic('lixo', 18)} Remover foto</button>` : ''}
+        ${instalado() ? '' : `<button role="menuitem" id="pp-instalar">${ic('celular', 18)} Instalar no celular</button>`}
         <a role="menuitem" href="#/perfil" id="pp-perfil">${ic('perfil', 18)} Meus dados e segurança</a>
         <button role="menuitem" class="pp-sair" id="pp-sair">${ic('sair', 18)} Sair</button></div>
       <input type="file" accept="image/*" id="pp-arquivo" hidden>`;
@@ -446,6 +472,7 @@ const App = (() => {
     const tirar = pop.querySelector('#pp-tirar');
     if (tirar) tirar.onclick = async () => { const { foto, ...resto } = db.perfil.prefs || {}; try { await Dados.salvarPerfil({ prefs: resto }); atualizarAvatar(); fechar(); } catch (e) { aviso(e.message, 'erro'); } };
     pop.querySelector('#pp-perfil').onclick = fechar;
+    const inst = pop.querySelector('#pp-instalar'); if (inst) inst.onclick = () => { fechar(); instalarApp(); };
     pop.querySelector('#pp-sair').onclick = () => { fechar(); sair(); };
   }
   // Recorta a foto em quadrado e reduz para ficar leve (fica guardada no seu perfil, não vai para nenhum outro serviço)
@@ -483,7 +510,7 @@ const App = (() => {
   }
   addEventListener('prumo-estado', rodape);
   addEventListener('prumo-sincronizou', e => { rodape(); if (db.perfil) { redesenhar(); aviso(`Conexão de volta: ${e.detail.enviados} alteração(ões) enviada(s) ao banco.`, 'ok'); if (e.detail.erros) aviso(`${e.detail.erros} alteração(ões) feita(s) sem internet não puderam ser salvas.`, 'erro'); } });
-  const VERSAO = '2.1';
+  const VERSAO = '2.1.1';
 
   async function abrirApp() {
     raiz().innerHTML = `<div class="carregando"><img src="img/logo.svg" alt=""><span>Carregando suas finanças…</span></div>`;

@@ -240,7 +240,6 @@ const Telas = (() => {
     const secao = (titulo, itens, extra = '', cls = '') => itens.length ? `<div class="painel secao-fluxo ${cls}" style="margin-bottom:14px"><h3>${titulo} <small>${itens.length} · ${moeda(A.soma(itens))}</small></h3><div class="lista">${extra}${itens.map(itemLanc).join('')}</div></div>` : '';
 
     c.innerHTML = `<div class="barra-ferr">${navMes()}
-        <button class="bt bt-${T.cls} bt-grande-acao" id="novo-fluxo">${ic(T.ico, 20)} ${T.novo}</button>
         <div class="alternar"><button data-m="lista" class="${modoFluxo[chave] === 'lista' ? 'ativo' : ''}">Lista</button><button data-m="cal" class="${modoFluxo[chave] === 'cal' ? 'ativo' : ''}">Calendário</button></div></div>
       <div class="grade g-4" style="margin-bottom:14px">
         <div class="painel indicador topo-${T.cls}"><div class="rot">${desp ? 'Despesas' : 'Receitas'} do mês</div><div class="val num ${desp ? 'neg' : 'pos'}">${moeda(total)}</div><div class="det">${doMes.length} lançamento(s)</div></div>
@@ -280,7 +279,7 @@ const Telas = (() => {
       }));
     }
     ligarMes(c); ligarItensLanc(fl);
-    $('#novo-fluxo', c).onclick = () => formLancamento(null, { tipo });
+
     $$('[data-m]', c).forEach(b => b.addEventListener('click', () => { modoFluxo[chave] = b.dataset.m; A.redesenhar(); }));
     let t; $('#f-busca', c).addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { F.busca = e.target.value; A.redesenhar(); const i = $('#f-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); });
     [['#f-origem', 'origem'], ['#f-cat', 'categoria'], ['#f-nat', 'natureza'], ['#f-status', 'status']].forEach(([s, k]) => { const el = $(s, c); if (el) el.addEventListener('change', e => { F[k] = e.target.value; A.redesenhar(); }); });
@@ -661,7 +660,7 @@ const Telas = (() => {
         <p class="peq" style="margin:10px 0">${p >= 1 ? '🎉 Meta atingida!' : n ? `Guarde <b>${moeda(falta / n)}</b> por mês durante ${n} ${n === 1 ? 'mês' : 'meses'} para chegar lá.` : `Faltam <b>${moeda(falta)}</b>.`}</p>
         <div class="acoes" style="justify-content:flex-start"><button class="bt bt-ouro" data-aporte="${m.id}">${ic('mais', 18)} Guardar</button><button class="bt bt-sec" data-retira="${m.id}">Retirar</button><button class="bt bt-link" data-hist="${m.id}">Histórico</button></div></div>`; };
     const guardado = A.guardadoMetas(), emContas = A.soma(db.contas.filter(k => k.ativa).map(k => ({ valor: A.saldoConta(k) })));
-    c.innerHTML = `<div class="barra-ferr"><button class="bt bt-pri" id="n-meta">${ic('mais', 18)} Nova meta ou investimento</button></div>
+    c.innerHTML = `<button id="n-meta" hidden></button>
       <div class="grade g-3" style="margin-bottom:14px">
         <div class="painel indicador topo-receita"><div class="rot">${ic('cofre', 16)} Guardado em metas e investimentos</div><div class="val num">${moeda(guardado)}</div><div class="det">É seu: é um bem (ativo), só está separado</div></div>
         <div class="painel indicador"><div class="rot">Disponível nas contas</div><div class="val num">${moeda(emContas)}</div><div class="det">Saldo para o dia a dia</div></div>
@@ -811,7 +810,7 @@ const Telas = (() => {
     const GRUPOS = { essencial: 'Essencial (50%)', estilo: 'Estilo de vida (30%)', futuro: 'Futuro (20%)' };
     if (abaCad === 'categorias') {
       const lst = tipo => db.categorias.filter(k => k.tipo === tipo).sort((a, b) => (b.ativa - a.ativa) || a.nome.localeCompare(b.nome)).map(k => `<div class="item clicavel" data-cat="${k.id}" style="${k.ativa ? '' : 'opacity:.5'}"><span class="ic" style="background:${esc(k.cor)}22">${esc(k.icone || '•')}</span><span class="meio"><b>${esc(k.nome)}</b><small>${k.natureza === 'fixo' ? '🧱 Fixo · ' : '〰️ Variável · '}${k.grupo ? GRUPOS[k.grupo] : tipo === 'receita' ? 'Receita' : 'Sem grupo'}${k.ativa ? '' : ' · desativada'}</small></span><span class="dir sub peq">${db.lancamentos.filter(l => l.categoria_id === k.id).length} lanç.</span></div>`).join('');
-      box.innerHTML = `<div class="barra-ferr"><button class="bt bt-pri" id="n-cat">${ic('mais', 18)} Nova categoria</button></div><div class="grade g-2"><div class="painel"><h3>Despesas</h3>${lst('despesa')}</div><div class="painel"><h3>Receitas</h3>${lst('receita')}</div></div>`;
+      box.innerHTML = `<button id="n-cat" hidden></button><div class="grade g-2"><div class="painel"><h3>Despesas</h3>${lst('despesa')}</div><div class="painel"><h3>Receitas</h3>${lst('receita')}</div></div>`;
       const form = (k = null) => {
         const novo = !k; k = k || { tipo: 'despesa', cor: '#5E6B75', icone: '📦', grupo: 'estilo', ativa: true };
         janela({ titulo: novo ? 'Nova categoria' : 'Editar categoria', corpo: `<form novalidate>
@@ -838,7 +837,7 @@ const Telas = (() => {
       $('#n-cat', box).onclick = () => form();
       $$('[data-cat]', box).forEach(el => el.onclick = () => form(A.porId('categorias', el.dataset.cat)));
     } else {
-      box.innerHTML = `<div class="barra-ferr"><button class="bt bt-pri" id="n-fav">${ic('mais', 18)} Novo favorecido</button><span class="peq sub">Pessoas e empresas para quem você paga ou de quem recebe.</span></div>
+      box.innerHTML = `<div class="barra-ferr"><button id="n-fav" hidden></button><span class="peq sub">Pessoas e empresas para quem você paga ou de quem recebe.</span></div>
         <div class="painel">${db.favorecidos.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(f => `<div class="item clicavel" data-fav="${f.id}"><span class="ic" style="background:var(--petroleo-cla);color:var(--petroleo);font-weight:800">${esc(f.nome[0].toUpperCase())}</span><span class="meio"><b>${esc(f.nome)}</b><small>${[V.fmt.doc(f.documento), f.chave_pix ? 'PIX: ' + f.chave_pix : '', V.fmt.telefone(f.telefone)].filter(Boolean).map(esc).join(' · ') || '—'}</small></span></div>`).join('') || vazio('Nenhum favorecido cadastrado.')}</div>`;
       const form = (f = null) => {
         const novo = !f; f = f || {};

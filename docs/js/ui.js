@@ -49,7 +49,7 @@ const UI = (() => {
     lixo: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14', editar: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
     cadeado: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', escudo: 'M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z',
     lua: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', sol: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
-    baixar: 'M12 3v12M7 10l5 5 5-5M4 21h16', imprimir: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
+    baixar: 'M12 3v12M7 10l5 5 5-5M4 21h16', celular: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2', imprimir: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
     copiar: 'M9 9h11v11H9zM5 15H4V4h11v1', cartao: 'M2 6h20v12H2zM2 10h20M6 15h4',
     alerta: 'M12 3l10 18H2zM12 10v4M12 17.5v.5', ideia: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z',
     seta: 'M7 17L17 7M8 7h9v9', duplicar: 'M8 8h12v12H8zM4 16V4h12', filtro: 'M3 5h18l-7 8v6l-4 2v-8z',

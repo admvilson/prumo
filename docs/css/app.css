@@ -512,3 +512,5 @@ h1, h2, h3 { margin: 0; letter-spacing: -.025em; font-family: var(--fonte-tit); 
   .barra-ferr.filtros .entrada { height: 38px; font-size: 13px; }
   #novo-fluxo { display: none; }
 }
+.vt-instalar { color: #F3D27A !important; margin-top: 12px; gap: 8px; }
+.fab.fab-meta { background: var(--dourado); color: #2B1E03; }
