@@ -77,10 +77,13 @@ try {
   ok(calc.receitaSomou === 1000, `receita recebida entra no saldo (${calc.receitaSomou})`);
 
   // ---------- idiomas
-  for (const [cod, palavra] of [['en', 'Dashboard'], ['es', 'Panel']]) {
+  // depois de recarregar, a demonstração pode abrir no menu do aplicativo ou na página inicial: vale qualquer uma traduzida
+  for (const [cod, certo, errado] of [['en', /Dashboard|Bank-grade protection/, /Proteção de nível bancário|Movimentações/],
+                                      ['es', /Panel|Protección de nivel bancario/, /Proteção de nível bancário|Movimentações/]]) {
     await pagina.evaluate(c => localStorage.setItem('prumo_idioma', c), cod);
-    await pagina.goto(BASE + '#/painel'); await espera(1500);
-    ok((await pagina.locator('body').innerText()).includes(palavra), `idioma ${cod} traduz o menu`);
+    await pagina.goto(BASE + '#/painel'); await espera(2000);
+    const txt = await pagina.locator('body').innerText();
+    ok(certo.test(txt) && !errado.test(txt), `idioma ${cod} traduz a tela`);
   }
   await pagina.evaluate(() => localStorage.setItem('prumo_idioma', 'pt'));
 } catch (e) {
