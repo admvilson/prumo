@@ -83,7 +83,7 @@ try {
     await pagina.evaluate(c => localStorage.setItem('prumo_idioma', c), cod);
     await pagina.goto(BASE + '#/painel'); await espera(2000);
     const txt = await pagina.locator('body').innerText();
-    ok(certo.test(txt) && !errado.test(txt), `idioma ${cod} traduz a tela`);
+    ok(certo.test(txt) && !errado.test(txt), `idioma ${cod} traduz a tela` + (certo.test(txt) && !errado.test(txt) ? '' : ' — tela: ' + txt.replace(/\s+/g, ' ').slice(0, 300)));
   }
   await pagina.evaluate(() => localStorage.setItem('prumo_idioma', 'pt'));
 } catch (e) {
