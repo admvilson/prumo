@@ -473,7 +473,6 @@ const App = (() => {
   // Botão "+" só onde faz sentido lançar algo
   const FAB = { pagar: ['Nova despesa', 'fab-despesa', () => Telas.novaDespesa()], receber: ['Nova receita', 'fab-receita', () => Telas.novaReceita()],
     metas: ['Nova meta ou investimento', 'fab-meta', () => $('#n-meta')?.click()],
-    patrimonio: ['Nova dívida ou bem', 'fab-meta', () => Telas.novoPatrimonio()],
     cadastros: ['Novo cadastro', '', () => ($('#n-cat') || $('#n-fav'))?.click()] };
 
   // Foto (ou inicial) do usuário
@@ -532,24 +531,54 @@ const App = (() => {
       img.src = url;
     });
   }
-  function atualizarAvatar() { const b = $('#b-perfil'); if (b) b.innerHTML = avatarHtml(db.perfil); }
+  const contaHtml = p => `<span class="avatar">${avatarHtml(p)}</span><span class="bc-txt"><b>${esc((p?.nome || '').trim().split(/\s+/)[0])}</b><small>Minha conta</small></span>${ic('baixo', 16)}`;
+  function atualizarAvatar() { const b = $('#b-perfil'); if (b) b.innerHTML = contaHtml(db.perfil); }
 
   // Rodapé do menu: proteção, conexão e alterações aguardando envio
   function rodape() {
     const s = Dados.estadoSync(), el = $('#rodape-status'); if (!el) return;
-    let cor = 'ok', titulo = 'Protegido e sincronizado', det = s.ultimaSync ? 'Enviado às ' + s.ultimaSync.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'Dados criptografados na nuvem', icone = 'escudo';
+    let cor = 'ok', titulo = 'Sincronizado', det = s.ultimaSync ? 'Salvo às ' + s.ultimaSync.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'Dados protegidos na nuvem', icone = 'escudo';
     if (!Dados.nuvem) { cor = 'aviso'; titulo = 'Modo demonstração'; det = 'Dados só neste navegador'; icone = 'alerta'; }
     else if (!s.online) { cor = 'off'; titulo = 'Sem internet'; det = s.pendentes ? `${s.pendentes} alteração(ões) aguardando envio` : 'Usando a cópia deste aparelho'; icone = 'semrede'; }
     else if (s.sincronizando) { cor = 'sync'; titulo = 'Enviando alterações…'; det = `${s.pendentes} na fila`; icone = 'nuvem'; }
     else if (s.pendentes) { cor = 'sync'; titulo = 'Alterações na fila'; det = `${s.pendentes} aguardando envio`; icone = 'nuvem'; }
     el.className = 'rodape ' + cor;
     el.title = `${titulo} — ${det}`;
-    el.innerHTML = `<span class="rd-ic">${ic(icone, 17)}<i class="rd-ponto"></i></span><span class="rd-txt"><b>${titulo}</b><small>${esc(det)}</small></span><span class="rd-ver">v${VERSAO}</span>`;
+    el.innerHTML = `<i class="rd-ponto" aria-hidden="true"></i><span class="rd-txt"><b>${titulo}</b><small>${esc(det)}</small></span><span class="rd-ver">v${VERSAO}</span>`; void icone;
     const t = $('#topo-rede'); if (t) { t.hidden = s.online || !Dados.nuvem; t.title = det; }
   }
   addEventListener('prumo-estado', rodape);
   addEventListener('prumo-sincronizou', e => { rodape(); if (db.perfil) { redesenhar(); aviso(`Conexão de volta: ${e.detail.enviados} alteração(ões) enviada(s) ao banco.`, 'ok'); if (e.detail.erros) aviso(`${e.detail.erros} alteração(ões) feita(s) sem internet não puderam ser salvas.`, 'erro'); } });
-  const VERSAO = '2.2.0';
+  const VERSAO = '2.2.1';
+
+  // Aviso de nova versão: todo aparelho com o Prumo aberto confere o arquivo versao.json (a cada 3 minutos, ao voltar para a tela e quando a internet volta).
+  // Havendo versão nova, aparece a faixa e a tela é atualizada em 1 minuto — tempo para a pessoa terminar o que está fazendo.
+  let avisouVersao = false;
+  const maiorVersao = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  async function conferirVersao() {
+    if (avisouVersao || !navigator.onLine || document.visibilityState === 'hidden') return;
+    try {
+      const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+      const { versao } = await r.json();
+      if (!versao || !maiorVersao(versao, VERSAO)) return;
+      if (sessionStorage.getItem('prumo_atualizou') === versao) return;   // já recarregou para esta versão: não repete (evita voltas sem fim)
+      mostrarAtualizacao(versao);
+    } catch { }
+  }
+  function mostrarAtualizacao(v) {
+    avisouVersao = true; let s = 60;
+    const el = document.createElement('div'); el.className = 'faixa-atualiza'; el.setAttribute('role', 'alert');
+    el.innerHTML = `<span class="fa-ic">${ic('nuvem', 20)}</span><div class="fa-txt"><b>Nova versão do Prumo disponível</b><small>A tela será atualizada em <b class="fa-seg">60</b> segundos. Termine o que estiver fazendo — o que já foi salvo não se perde.</small></div>
+      <button class="bt bt-pri" id="fa-agora">Atualizar agora</button><i class="fa-barra"></i>`;
+    document.body.append(el);
+    const recarregar = async () => {
+      clearInterval(t); sessionStorage.setItem('prumo_atualizou', v);
+      try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch { }
+      location.replace(location.pathname + '?atualizado=' + Date.now() + location.hash);   // endereço novo: busca os arquivos novos, sem cópia velha
+    };
+    el.querySelector('#fa-agora').onclick = recarregar;
+    const t = setInterval(() => { s--; el.querySelector('.fa-seg').textContent = s; if (s <= 0) recarregar(); }, 1000);
+  }
 
   async function abrirApp() {
     raiz().innerHTML = `<div class="carregando"><img src="img/logo.svg" alt=""><span>Carregando suas finanças…</span></div>`;
@@ -565,7 +594,7 @@ const App = (() => {
       <div class="principal"><header class="topo"><a class="marca" href="#/painel"><img src="img/logo.svg" alt="Prumo"><b>prumo</b></a><h1 id="titulo"></h1>
         <span class="topo-rede" id="topo-rede" hidden>${ic('semrede', 16)} <span>Sem internet</span></span>
         <button class="bt bt-icone" id="b-olho" title="Esconder/mostrar valores" aria-label="Esconder ou mostrar valores">${ic(estado.privado ? 'olhoF' : 'olho')}</button>
-        <button class="avatar" id="b-perfil" title="Minha conta" aria-label="Minha conta" aria-haspopup="menu">${avatarHtml(db.perfil)}</button></header>
+        <button class="bt-conta" id="b-perfil" title="Minha conta" aria-label="Minha conta" aria-haspopup="menu">${contaHtml(db.perfil)}</button></header>
         <main class="conteudo" id="conteudo" tabindex="-1"></main></div>
       <nav class="nav-baixo" aria-label="Menu">${NAV_BAIXO.map(m => `<a href="#/${m[0]}" data-tela="${m[0]}">${ic(m[2])}<span>${m[1]}</span></a>`).join('')}
         <button id="b-mais">${ic('cad')}<span>Mais</span></button></nav>
@@ -580,7 +609,7 @@ const App = (() => {
     try { await Telas.estenderRecorrencias(); } catch (e) { console.warn(e); }   // contas mensais sem fim: mantém os próximos 12 meses lançados
     rota();
     const ate = db.perfil.acesso_ate;   // aviso de renovação perto do vencimento
-    if (ate && UI.somaDias(UI.hoje(), 15) >= ate) setTimeout(() => aviso(`Seu acesso vence em ${UI.dataBR(ate)}. Toque na sua foto → Meus dados e segurança → Meu plano.`), 1500);
+    if (ate && UI.somaDias(UI.hoje(), 15) >= ate) setTimeout(() => aviso(`Seu acesso vence em ${UI.dataBR(ate)}. Para renovar, é só pagar o PIX que está em Minha conta → Meus dados e segurança → Meu plano.`), 1500);
   }
 
   function aplicarTema(t) {
@@ -640,6 +669,9 @@ const App = (() => {
   async function iniciar() {
     addEventListener('hashchange', rota);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+    if (/[?&]atualizado=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+    conferirVersao(); setInterval(conferirVersao, 3 * 60e3);
+    addEventListener('visibilitychange', conferirVersao); addEventListener('online', conferirVersao);
     aplicarTema(localStorage.getItem('prumo_tema'));
     try {
       const s = await Dados.sessaoAtual();

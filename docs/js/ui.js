@@ -44,7 +44,7 @@ const UI = (() => {
     simul: 'M4 4h16v16H4zM8 8h3M8 12h8M8 16h8M14.5 6.5v3M13 8h3',
     perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
     mais: 'M12 5v14M5 12h14', fechar: 'M6 6l12 12M18 6L6 18', check: 'M5 12l5 5L20 7',
-    esq: 'M15 18l-6-6 6-6', dir: 'M9 18l6-6-6-6', olho: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    esq: 'M15 18l-6-6 6-6', baixo: 'M6 9l6 6 6-6', dir: 'M9 18l6-6-6-6', olho: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
     olhoF: 'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.9 8.4 2 12 2 12s4 7 10 7a9.6 9.6 0 0 0 4.4-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2',
     sair: 'M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3',
     lixo: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14', editar: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
@@ -196,41 +196,64 @@ const UI = (() => {
       a += ang; return `<path class="fatia" style="--i:${k}" d="${d}" fill="${esc(i.cor)}"><title>${esc(i.nome)}: ${esc(moedaTxt(i.valor))} (${pct(i.valor / soma)})</title></path>`;
     }).join('');
     return `<div class="graf"><svg viewBox="0 0 180 180" style="max-width:190px;margin:auto" role="img" aria-label="Gráfico de rosca">${arcos}
-      <text x="90" y="84" text-anchor="middle" style="font-size:11px">${esc(rotulo)}</text>
-      <text x="90" y="103" text-anchor="middle" class="valor-sens" style="font-size:15px;font-weight:800;fill:var(--texto)">${esc(moedaTxt(total ?? soma).replace(/,\d\d$/, ''))}</text></svg></div>`;
+      <text x="90" y="83" text-anchor="middle" style="font-size:11.5px">${esc(rotulo)}</text>
+      <text x="90" y="103" text-anchor="middle" class="valor-sens" style="font-size:${moedaTxt(total ?? soma).length > 13 ? 13 : 15.5}px;font-weight:800;fill:var(--texto)">${esc(moedaTxt(total ?? soma).replace(/,\d\d$/, ''))}</text></svg></div>`;
   }
 
-  function barras(series, rotulos, { altura = 200 } = {}) {
-    const max = Math.max(1, ...series.flatMap(s => s.valores));
-    const W = 600, H = altura, pe = 22, topo = 10, n = rotulos.length, larg = (W - 40) / n;
-    const bw = Math.min(26, (larg - 10) / series.length);
-    const esc2 = v => H - pe - (v / max) * (H - pe - topo);
-    let linhas = '';
-    for (let k = 0; k <= 3; k++) { const v = max * k / 3, y = esc2(v); linhas += `<line x1="40" x2="${W}" y1="${y}" y2="${y}" stroke="var(--borda)" stroke-dasharray="${k ? '3 4' : ''}"/><text x="34" y="${y + 4}" text-anchor="end" class="valor-sens">${esc(abrev(v))}</text>`; }
-    const grupos = rotulos.map((r, i) => {
-      const x0 = 40 + i * larg + (larg - bw * series.length - 4 * (series.length - 1)) / 2;
-      return series.map((s, j) => { const v = s.valores[i], y = esc2(v); return `<rect style="--i:${i}" x="${x0 + j * (bw + 4)}" y="${y}" width="${bw}" height="${Math.max(0, H - pe - y)}" rx="4" fill="${s.cor}"><title>${esc(s.nome)} — ${esc(r)}: ${esc(moedaTxt(v))}</title></rect>`; }).join('')
-        + `<text x="${40 + i * larg + larg / 2}" y="${H - 6}" text-anchor="middle">${esc(r)}</text>`;
-    }).join('');
-    const leg = series.map(s => `<span style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><i class="ponto" style="background:${s.cor}"></i>${esc(s.nome)}</span>`).join('');
-    return `<div class="graf"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de barras">${linhas}${grupos}</svg><div class="peq sub" style="margin-top:6px">${leg}</div></div>`;
+  // Barras e linha são redesenhadas na largura real do espaço: as letras ficam sempre do mesmo tamanho (12px), no celular e no computador.
+  const GRAFS = new Map(); let gid = 0;
+  function registrar(desenhar, cls) {
+    const id = ++gid; GRAFS.set(id, desenhar);
+    return `<div class="graf graf-vivo ${cls}" data-gid="${id}">${desenhar(600)}</div>`;
+  }
+  const obsTam = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(ents => ents.forEach(e => {
+    const el = e.target, w = Math.round(e.contentRect.width), f = GRAFS.get(+el.dataset.gid);
+    if (!f || !w || Math.abs(w - (+el.dataset.w || 0)) < 4) return;
+    el.dataset.w = w; el.innerHTML = f(w);
+  })) : null;
+  if (obsTam && typeof MutationObserver !== 'undefined') new MutationObserver(() => {
+    document.querySelectorAll('.graf-vivo:not([data-obs])').forEach(el => { el.dataset.obs = 1; obsTam.observe(el); });
+    if (GRAFS.size > 60) { const vivos = new Set([...document.querySelectorAll('.graf-vivo')].map(el => +el.dataset.gid)); [...GRAFS.keys()].forEach(k => vivos.has(k) || GRAFS.delete(k)); }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  function barras(series, rotulos, { altura = 220 } = {}) {
+    const leg = series.map(s => `<span><i class="ponto" style="background:${s.cor}"></i>${esc(s.nome)}</span>`).join('');
+    return registrar(W => {
+      W = Math.max(240, W);
+      const max = Math.max(1, ...series.flatMap(s => s.valores));
+      const H = W < 480 ? Math.round(altura * .85) : altura, esq = 46, pe = 24, topo = 10, n = rotulos.length, larg = (W - esq) / n;
+      const bw = Math.max(4, Math.min(28, (larg - 10 - 4 * (series.length - 1)) / series.length));
+      const esc2 = v => H - pe - (v / max) * (H - pe - topo);
+      const cabe = Math.max(1, Math.ceil(n / Math.max(1, Math.floor((W - esq) / 40))));   // rótulos de baixo sem encavalar
+      let linhas = '';
+      for (let k = 0; k <= 3; k++) { const v = max * k / 3, y = esc2(v); linhas += `<line x1="${esq}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--borda)" stroke-dasharray="${k ? '3 4' : ''}"/><text x="${esq - 8}" y="${y + 4}" text-anchor="end" class="valor-sens">${esc(abrev(v))}</text>`; }
+      const grupos = rotulos.map((r, i) => {
+        const x0 = esq + i * larg + (larg - bw * series.length - 4 * (series.length - 1)) / 2;
+        return series.map((s, j) => { const v = s.valores[i], y = esc2(v); return `<rect style="--i:${i}" x="${x0 + j * (bw + 4)}" y="${y}" width="${bw}" height="${Math.max(0, H - pe - y)}" rx="${Math.min(5, bw / 3)}" fill="${s.cor}"><title>${esc(s.nome)} — ${esc(r)}: ${esc(moedaTxt(v))}</title></rect>`; }).join('')
+          + (i % cabe ? '' : `<text x="${esq + i * larg + larg / 2}" y="${H - 6}" text-anchor="middle">${esc(r)}</text>`);
+      }).join('');
+      return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Gráfico de barras">${linhas}${grupos}</svg><div class="graf-leg">${leg}</div>`;
+    }, 'graf-barras');
   }
 
-  function linha(valores, rotulos, { cor = 'var(--petroleo)', altura = 180 } = {}) {
-    const W = 600, H = altura, pe = 22, topo = 12;
-    const min = Math.min(0, ...valores), max = Math.max(1, ...valores);
-    const x = i => 44 + i * ((W - 54) / Math.max(1, valores.length - 1));
-    const y = v => H - pe - ((v - min) / (max - min || 1)) * (H - pe - topo);
-    const pts = valores.map((v, i) => `${x(i)},${y(v)}`).join(' ');
-    let grade = '';
-    for (let k = 0; k <= 3; k++) { const v = min + (max - min) * k / 3; grade += `<line x1="44" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--borda)" stroke-dasharray="3 4"/><text x="38" y="${y(v) + 4}" text-anchor="end" class="valor-sens">${esc(abrev(v))}</text>`; }
-    if (min < 0) grade += `<line x1="44" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--texto-3)"/>`;
-    const passo = Math.ceil(rotulos.length / 12);
-    return `<div class="graf"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de linha">${grade}
-      <polygon points="${x(0)},${y(Math.max(min, 0))} ${pts} ${x(valores.length - 1)},${y(Math.max(min, 0))}" fill="${cor}" opacity=".1"/>
-      <polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linejoin="round"/>
-      ${valores.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="var(--superficie)" stroke="${cor}" stroke-width="2"><title>${esc(rotulos[i])}: ${esc(moedaTxt(v))}</title></circle>`).join('')}
-      ${rotulos.map((r, i) => i % passo ? '' : `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(r)}</text>`).join('')}</svg></div>`;
+  function linha(valores, rotulos, { cor = 'var(--petroleo)', altura = 200 } = {}) {
+    return registrar(W => {
+      W = Math.max(240, W);
+      const H = W < 480 ? Math.round(altura * .85) : altura, esq = 50, pe = 24, topo = 12;
+      const min = Math.min(0, ...valores), max = Math.max(1, ...valores);
+      const x = i => esq + i * ((W - esq - 12) / Math.max(1, valores.length - 1));
+      const y = v => H - pe - ((v - min) / (max - min || 1)) * (H - pe - topo);
+      const pts = valores.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+      let grade = '';
+      for (let k = 0; k <= 3; k++) { const v = min + (max - min) * k / 3; grade += `<line x1="${esq}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--borda)" stroke-dasharray="3 4"/><text x="${esq - 8}" y="${y(v) + 4}" text-anchor="end" class="valor-sens">${esc(abrev(v))}</text>`; }
+      if (min < 0) grade += `<line x1="${esq}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--texto-3)"/>`;
+      const passo = Math.max(1, Math.ceil(rotulos.length / Math.max(2, Math.floor((W - esq) / 48))));
+      return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Gráfico de linha">${grade}
+        <polygon points="${x(0)},${y(Math.max(min, 0))} ${pts} ${x(valores.length - 1)},${y(Math.max(min, 0))}" fill="${cor}" opacity=".1"/>
+        <polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linejoin="round"/>
+        ${valores.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="var(--superficie)" stroke="${cor}" stroke-width="2"><title>${esc(rotulos[i])}: ${esc(moedaTxt(v))}</title></circle>`).join('')}
+        ${rotulos.map((r, i) => i % passo ? '' : `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(r)}</text>`).join('')}</svg>`;
+    }, 'graf-linha');
   }
 
   const abrev = v => { const a = Math.abs(v); return (v < 0 ? '-' : '') + (a >= 1e6 ? (a / 1e6).toFixed(1).replace('.', ',') + 'mi' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1).replace('.', ',') + 'mil' : Math.round(a)); };

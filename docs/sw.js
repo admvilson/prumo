@@ -1,8 +1,8 @@
 /*! Prumo — © 2026 Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20). Todos os direitos reservados. Software proprietário: proibida a cópia, modificação ou distribuição sem autorização escrita. */
 /* Prumo — service worker: guarda só os arquivos do aplicativo (nunca os dados financeiros) para abrir rápido e funcionar sem internet.
    Os dados ficam numa cópia no próprio aparelho (feita pelo app) e vão para o banco quando a internet volta. */
-const VERSAO = 'prumo-2.2.0';
-const V = '?v=2.2.0';
+const VERSAO = 'prumo-2.2.1';
+const V = '?v=2.2.1';
 const BIBLIOTECA = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
 const ARQUIVOS = ['./', 'index.html', 'css/app.css' + V, 'js/config.js' + V, 'js/valida.js' + V, 'js/ui.js' + V, 'js/listas.js' + V, 'js/vendor/qrcode.js' + V, 'js/pix.js' + V, 'js/dados.js' + V,
   'js/app.js' + V, 'js/telas.js' + V, 'js/inicio.js' + V, 'fontes/inter.woff2', 'fontes/manrope.woff2', 'img/logo.svg', 'img/icone-192.png', 'manifest.webmanifest'];
@@ -21,6 +21,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (u.origin !== location.origin) return;   // banco de dados e consultas: sempre direto da rede
+  if (u.pathname.endsWith('/versao.json')) return;   // aviso de versão nova: sempre direto da rede, sem guardar
   e.respondWith(fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VERSAO).then(c => c.put(e.request, cp)); } return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: e.request.mode === 'navigate' }).then(r => r || caches.match('index.html'))));
 });

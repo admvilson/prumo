@@ -295,9 +295,9 @@ const Telas = (() => {
     const aberto = t => A.soma(A.doMes(ym, l => l.tipo === t && !l.pago && !l.cartao_id));
     const cal = modoFluxo[chave] === 'cal';
     c.innerHTML = `<div class="barra-mov">
-        <nav class="seg-mov" aria-label="Contas a pagar ou a receber">
-          <a href="#/pagar" class="sm-pagar ${desp ? 'ativo' : ''}" ${desp ? 'aria-current="page"' : ''}><span class="sm-ic">${ic('pagar', 20)}</span><span class="sm-txt"><b>Contas a pagar</b><small>${moeda(aberto('despesa'))} em aberto</small></span></a>
-          <a href="#/receber" class="sm-receber ${desp ? '' : 'ativo'}" ${desp ? '' : 'aria-current="page"'}><span class="sm-ic">${ic('receber', 20)}</span><span class="sm-txt"><b>Contas a receber</b><small>${moeda(aberto('receita'))} a receber</small></span></a></nav>
+        <nav class="alternar alt-vis alt-mov" data-pos="${desp ? 0 : 1}" aria-label="Contas a pagar ou a receber">
+          <a href="#/pagar" class="${desp ? 'ativo' : ''}" ${desp ? 'aria-current="page"' : ''}>${ic('pagar', 16)} Contas a pagar <em class="am-val">${moeda(aberto('despesa'))}</em></a>
+          <a href="#/receber" class="${desp ? '' : 'ativo'}" ${desp ? '' : 'aria-current="page"'}>${ic('receber', 16)} Contas a receber <em class="am-val">${moeda(aberto('receita'))}</em></a></nav>
         <div class="barra-dir">${navMes()}
           <div class="alternar alt-vis" data-pos="${cal ? 1 : 0}" role="group" aria-label="Forma de ver"><button data-m="lista" class="${cal ? '' : 'ativo'}" aria-pressed="${!cal}">${ic('lista', 16)} Lista</button><button data-m="cal" class="${cal ? 'ativo' : ''}" aria-pressed="${cal}">${ic('cal', 16)} Calendário</button></div></div></div>
       <div class="grade g-4" style="margin-bottom:14px">
@@ -562,8 +562,8 @@ const Telas = (() => {
     const ativas = db.contas.filter(k => k.ativa), arquivadas = db.contas.filter(k => !k.ativa);
     const totalHoje = A.saldoTotal(h), totalFim = r2(ativas.reduce((s, k) => s + A.saldoConta(k, fim, true), 0));
     c.innerHTML = `<div class="acoes-topo">
-        <button class="acao-card ac-conta" id="n-conta"><span class="ac-ic">${ic('contas', 22)}</span><span class="ac-txt"><b>Nova conta</b><small>Banco, poupança ou carteira</small></span><span class="ac-mais">${ic('mais', 18)}</span></button>
-        <button class="acao-card ac-cartao" id="n-cartao"><span class="ac-ic">${ic('cartao', 22)}</span><span class="ac-txt"><b>Novo cartão</b><small>Crédito, com fatura automática</small></span><span class="ac-mais">${ic('mais', 18)}</span></button></div>
+        <button class="bt bt-pri bt-acao" id="n-conta">${ic('mais', 18)} Nova conta</button>
+        <button class="bt bt-sec bt-acao" id="n-cartao">${ic('cartao', 18)} Novo cartão</button></div>
       <div class="grade g-21"><div class="painel painel-contas"><h3>Contas <button class="bt-transf" id="n-transf" ${ativas.length < 2 ? 'disabled title="Cadastre pelo menos duas contas para transferir"' : ''}>${ic('transf', 16)} Transferir</button></h3>
         ${ordenar(ativas).map(k => `<div class="item clicavel" data-conta="${k.id}"><span class="ic" style="background:${esc(k.cor)};color:#fff">${ic(k.tipo === 'carteira' ? 'carteira' : 'contas', 18)}</span><span class="meio"><b>${esc(k.nome)}</b><small>${TIPOS_CONTA[k.tipo]}${k.banco ? ' · ' + esc(k.banco) : ''}</small></span>
           <span class="dir"><b class="num ${A.saldoConta(k, h) < 0 ? 'neg' : ''}">${moeda(A.saldoConta(k, h))}</b><small class="sub"><span class="so-pc">previsto </span>fim do mês ${moeda(A.saldoConta(k, fim, true))}</small></span></div>`).join('') || vazio('Nenhuma conta ativa.')}
@@ -732,7 +732,7 @@ const Telas = (() => {
         ${com.map(({ k, o, gasto, media }) => { const p = o ? gasto / o.valor : 0;
           return `<tr><td>${esc(k.icone || '')} ${esc(k.nome)}</td><td class="r num sub">${moeda(media)}</td><td class="r num">${moeda(gasto)}</td><td class="r num">${o ? moeda(o.valor) : '<span class="sub">—</span>'}</td>
             <td>${o ? `<div class="barra ${p > 1 ? 'estouro' : p > .8 ? 'alerta' : ''}"><i style="width:${Math.min(100, p * 100)}%"></i></div><small class="sub">${UI.pct(p)}</small>` : ''}</td>
-            <td class="r"><button class="bt bt-link" data-orc="${k.id}">${o ? 'Alterar' : 'Definir'}</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
+            <td class="r"><button class="bt-orc ${o ? 'tem' : ''}" data-orc="${k.id}" title="${o ? 'Editar o limite' : 'Definir um limite'} de ${esc(k.nome)}">${o ? ic('editar', 14) + ' Editar' : ic('mais', 14) + ' Definir'}</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
     ligarMes(c);
     $$('[data-orc]', c).forEach(b => b.addEventListener('click', () => {
       const x = com.find(i => i.k.id === b.dataset.orc);
@@ -867,13 +867,12 @@ const Telas = (() => {
         <div class="painel indicador"><div class="rot">📉 Renda comprometida</div><div class="val num ${compr > .3 ? 'neg' : ''}">${dv.renda ? UI.pct(compr) : '—'}</div><div class="det">parcelas ${moeda(dv.parcelas)}/mês · ideal até 30%</div></div></div>
       ${dv.caras.length ? `<div class="dica perigo" style="margin-bottom:14px"><span>⛔</span><span><b>${esc(dv.caras[0].nome)}</b> cobra ${pctTxt(dv.caras[0].taxa)} ao mês (${UI.pct(Math.pow(1 + dv.caras[0].taxa / 100, 12) - 1)} ao ano). Quite primeiro as dívidas mais caras ou troque por um crédito mais barato (consignado, por exemplo).</span></div>` : ''}
       <div class="grade g-2">
-        <div class="painel"><h3>Dívidas <small>${dv.ativas.length} ativa(s) · ${moeda(dv.total)}</small></h3>
+        <div class="painel"><h3><span class="h3-tit">Dívidas <small>${dv.ativas.length} ativa(s) · ${moeda(dv.total)}</small></span><button class="bt-cab" id="n-div">${ic('mais', 15)} Nova dívida</button></h3>
           ${ordem.length ? `<p class="peq sub" style="margin:-4px 0 8px">A numeração mostra a ordem sugerida para quitar: primeiro a de juros mais altos (método “avalanche”), que economiza mais dinheiro.</p><div class="lista">${ordem.map(card).join('')}</div>` : vazio('Nenhuma dívida cadastrada. 🎉', '<br>Cadastre empréstimos e financiamentos para ver quando ficam quitados.')}
           ${(db.dividas || []).some(d => d.quitada) ? `<details style="margin-top:10px"><summary class="peq sub" style="cursor:pointer">Dívidas quitadas (${db.dividas.filter(d => d.quitada).length})</summary><div class="lista">${db.dividas.filter(d => d.quitada).map(card).join('')}</div></details>` : ''}
-          <div class="acoes" style="justify-content:flex-start"><button class="bt bt-sec" id="n-div">${ic('mais', 18)} Nova dívida</button></div></div>
-        <div class="painel"><h3>Bens <small>${moeda(bens)}</small></h3>
+          </div>
+        <div class="painel"><h3><span class="h3-tit">Bens <small>${moeda(bens)}</small></span><button class="bt-cab" id="n-bem">${ic('mais', 15)} Novo bem</button></h3>
           ${(db.bens || []).length ? `<div class="lista">${ordenar(db.bens).map(b => `<div class="item clicavel" data-bem="${b.id}"><span class="ic" style="background:var(--ouro-cla)">${(TIPOS_BEM[b.tipo] || TIPOS_BEM.outro)[1]}</span><span class="meio"><b>${esc(b.nome)}</b><small>${esc((TIPOS_BEM[b.tipo] || TIPOS_BEM.outro)[0])}${b.obs ? ' · ' + esc(b.obs) : ''}</small></span><span class="dir"><b class="num">${moeda(b.valor)}</b><small class="sub">valor estimado</small></span></div>`).join('')}</div>` : vazio('Nenhum bem cadastrado.', '<br>Casa, carro, moto, equipamentos… entram no seu patrimônio.')}
-          <div class="acoes" style="justify-content:flex-start"><button class="bt bt-sec" id="n-bem">${ic('mais', 18)} Novo bem</button></div>
           <div class="patr-barra" style="margin-top:14px">${UI.rosca([{ nome: 'Contas', valor: Math.max(0, emContas), cor: '#16325C' }, { nome: 'Metas e investimentos', valor: metasG, cor: '#D4A537' }, { nome: 'Bens', valor: bens, cor: '#2BB3A3' }].filter(x => x.valor > 0), { rotulo: 'Você tem' })}</div></div></div>`;
     $('#n-div', c).onclick = () => formDivida();
     $('#n-bem', c).onclick = () => formBem();
@@ -1244,14 +1243,20 @@ const Telas = (() => {
           <div><div class="peq sub">Tempo restante</div><b class="val-medio">${ate ? (dias >= 0 ? `${dias} dia(s)` : 'vencido') : 'sem prazo'}</b></div></div>
           ${ate ? `<div class="barra" style="margin:14px 0 0"><i style="width:${Math.max(3, Math.min(100, dias / 365 * 100))}%"></i></div>` : ''}</div>
         <div id="cobranca"></div>
-        <div class="painel"><h3>🤝 Renovar ou mudar de plano</h3>
-          <p class="peq" style="margin-top:0">Para renovar, mudar de plano ou combinar um valor, fale com a administração do Prumo. O administrador ajusta o seu plano e o valor — inclusive com desconto — e a cobrança aparece aqui, nesta tela, com o PIX pronto para pagar.</p>
+        <div class="painel"><h3>🔄 Renovação e mudança de plano</h3>
+          <div class="renov-passos">
+            <div class="rp"><span class="rp-ic">${ic('cal', 18)}</span><div><b>Para renovar, é só pagar</b><p>Nos últimos 15 dias do seu período, o PIX de renovação aparece aqui sozinho. Pague pelo QR Code ou pelo código copia e cola: assim que o pagamento for conferido, a validade é estendida. Não precisa falar com ninguém.</p></div></div>
+            <div class="rp"><span class="rp-ic">${ic('perfil', 18)}</span><div><b>Para mudar de plano ou combinar um valor</b><p>Fale com a administração do Prumo. O administrador ajusta o plano e o valor (inclusive com desconto) e a nova cobrança aparece aqui, com o PIX pronto.</p></div></div></div>
           <div class="acoes" style="justify-content:flex-start" id="contato-adm"><span class="sub peq">Carregando contato…</span></div></div>`;
-      Dados.situacao().then(s => {
-        const pg = s?.pagamento, px = s?.pix || {};
+      Dados.situacao().then(async s => {
+        let pg = s?.pagamento;
+        if (!pg && ate && dias <= 15) { try { await Dados.renovar(); s = await Dados.situacao(); pg = s?.pagamento; } catch (e) { console.warn(e); } }   // fim do período: o PIX de renovação aparece sozinho
+        const px = s?.pix || {};
         const zap = px.whatsapp ? `https://wa.me/55${V.dig(px.whatsapp)}?text=${encodeURIComponent(`Olá! Sou ${p.nome} (CPF ${V.fmt.cpfOculto(p.cpf)}) e quero falar sobre o meu plano do Prumo.`)}` : '';
-        $('#contato-adm', box).innerHTML = (zap ? `<a class="bt bt-zap" target="_blank" rel="noopener noreferrer" href="${esc(zap)}">💬 Falar com o administrador</a>` : '')
+        $('#contato-adm', box).innerHTML = (!pg && ate ? `<button class="bt bt-pri" id="renovar-ja">${ic('check', 18)} Renovar agora</button>` : '')
+          + (zap ? `<a class="bt bt-zap" target="_blank" rel="noopener noreferrer" href="${esc(zap)}">💬 Falar com o administrador</a>` : '')
           + `<a class="bt bt-sec" href="mailto:administracao@vixsulempreendimentos.com.br?subject=${encodeURIComponent('Plano do Prumo')}">✉️ Enviar e-mail</a>`;
+        const rj = $('#renovar-ja', box); if (rj) rj.onclick = () => ocupado(rj, async () => { try { await Dados.renovar(); A.redesenhar(); } catch (e) { aviso(e.message, 'erro'); } });
         if (!pg) return;
         const cc = px.chave ? Pix.copiaECola({ chave: px.chave, nome: px.recebedor, cidade: px.cidade, valor: pg.valor, txid: pg.txid }) : '';
         $('#cobranca', box).innerHTML = `<div class="painel cobranca" style="margin-bottom:16px"><h3>🧾 Cobrança em aberto ${pg.status === 'informado' ? '<span class="etiqueta azul">pagamento informado</span>' : '<span class="etiqueta ouro">aguardando pagamento</span>'}</h3>
