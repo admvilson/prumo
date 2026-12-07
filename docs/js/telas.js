@@ -292,12 +292,11 @@ const Telas = (() => {
     const faltaV = A.soma(doMes.filter(l => !l.pago && !l.cartao_id)), atrasV = A.soma(atrasadas);
     const secao = (titulo, itens, extra = '', cls = '') => itens.length ? `<div class="painel secao-fluxo ${cls}" style="margin-bottom:14px"><h3>${titulo} <small>${itens.length} · ${moeda(A.soma(itens))}</small></h3><div class="lista">${extra}${itens.map(itemLanc).join('')}</div></div>` : '';
 
-    const aberto = t => A.soma(A.doMes(ym, l => l.tipo === t && !l.pago && !l.cartao_id));
     const cal = modoFluxo[chave] === 'cal';
     c.innerHTML = `<div class="barra-mov">
         <nav class="alternar alt-vis alt-mov" data-pos="${desp ? 0 : 1}" aria-label="Contas a pagar ou a receber">
-          <a href="#/pagar" class="${desp ? 'ativo' : ''}" ${desp ? 'aria-current="page"' : ''}>${ic('pagar', 16)} Contas a pagar <em class="am-val">${moeda(aberto('despesa'))}</em></a>
-          <a href="#/receber" class="${desp ? '' : 'ativo'}" ${desp ? '' : 'aria-current="page"'}>${ic('receber', 16)} Contas a receber <em class="am-val">${moeda(aberto('receita'))}</em></a></nav>
+          <a href="#/pagar" class="${desp ? 'ativo' : ''}" ${desp ? 'aria-current="page"' : ''}>${ic('pagar', 16)} Contas a pagar</a>
+          <a href="#/receber" class="${desp ? '' : 'ativo'}" ${desp ? '' : 'aria-current="page"'}>${ic('receber', 16)} Contas a receber</a></nav>
         <div class="barra-dir">${navMes()}
           <div class="alternar alt-vis" data-pos="${cal ? 1 : 0}" role="group" aria-label="Forma de ver"><button data-m="lista" class="${cal ? '' : 'ativo'}" aria-pressed="${!cal}">${ic('lista', 16)} Lista</button><button data-m="cal" class="${cal ? 'ativo' : ''}" aria-pressed="${cal}">${ic('cal', 16)} Calendário</button></div></div></div>
       <div class="grade g-4" style="margin-bottom:14px">
@@ -561,22 +560,17 @@ const Telas = (() => {
     const h = UI.hoje(), fim = fimMes(h.slice(0, 7));
     const ativas = db.contas.filter(k => k.ativa), arquivadas = db.contas.filter(k => !k.ativa);
     const totalHoje = A.saldoTotal(h), totalFim = r2(ativas.reduce((s, k) => s + A.saldoConta(k, fim, true), 0));
-    c.innerHTML = `<div class="acoes-topo">
-        <button class="bt bt-pri bt-acao" id="n-conta">${ic('mais', 18)} Nova conta</button>
-        <button class="bt bt-sec bt-acao" id="n-cartao">${ic('cartao', 18)} Novo cartão</button></div>
-      <div class="grade g-21"><div class="painel painel-contas"><h3>Contas <button class="bt-transf" id="n-transf" ${ativas.length < 2 ? 'disabled title="Cadastre pelo menos duas contas para transferir"' : ''}>${ic('transf', 16)} Transferir</button></h3>
+    c.innerHTML = `<div class="painel painel-contas"><h3><span class="h3-tit">Contas</span><span class="h3-acoes"><button class="bt-transf" id="n-transf" ${ativas.length < 2 ? 'disabled title="Cadastre pelo menos duas contas para transferir"' : ''}>${ic('transf', 16)} Transferir</button><button class="bt-cab bt-cab-pri" id="n-conta">${ic('mais', 15)} Nova conta</button></span></h3>
         ${ordenar(ativas).map(k => `<div class="item clicavel" data-conta="${k.id}"><span class="ic" style="background:${esc(k.cor)};color:#fff">${ic(k.tipo === 'carteira' ? 'carteira' : 'contas', 18)}</span><span class="meio"><b>${esc(k.nome)}</b><small>${TIPOS_CONTA[k.tipo]}${k.banco ? ' · ' + esc(k.banco) : ''}</small></span>
           <span class="dir"><b class="num ${A.saldoConta(k, h) < 0 ? 'neg' : ''}">${moeda(A.saldoConta(k, h))}</b><small class="sub"><span class="so-pc">previsto </span>fim do mês ${moeda(A.saldoConta(k, fim, true))}</small></span></div>`).join('') || vazio('Nenhuma conta ativa.')}
         <div class="total-contas"><span class="tc-rot">${ic('carteira', 18)} Total em contas hoje</span><span class="tc-val"><b class="num ${totalHoje < 0 ? 'neg' : ''}">${moeda(totalHoje)}</b><small class="sub">previsto no fim do mês ${moeda(totalFim)}</small></span></div>
         ${arquivadas.length ? `<details style="margin-top:10px"><summary class="peq sub" style="cursor:pointer">Contas arquivadas (${arquivadas.length})</summary>${arquivadas.map(k => `<div class="item clicavel" data-conta="${k.id}"><span class="ic" style="background:var(--borda)">${ic('contas', 18)}</span><span class="meio"><b>${esc(k.nome)}</b></span><span class="dir num">${moeda(A.saldoConta(k, h))}</span></div>`).join('')}</details>` : ''}</div>
-      <div class="painel"><h3>Patrimônio por tipo</h3>${(() => { const t = {}; ativas.forEach(k => (t[k.tipo] = (t[k.tipo] || 0) + A.saldoConta(k, h))); const it = Object.entries(t).filter(([, v]) => v > 0).map(([k, v], i) => ({ nome: TIPOS_CONTA[k], valor: r2(v), cor: ['#0E4A5A', '#1E9E6A', '#E2A93B', '#3A7BD5', '#8D98A0'][i % 5] })); const gm = A.guardadoMetas(); if (gm > 0) it.push({ nome: 'Metas e investimentos', valor: r2(gm), cor: '#C2569B' });
-        return UI.rosca(it, { rotulo: 'Total' }) + `<div class="legenda" style="margin-top:12px">${it.map(x => `<div><i class="ponto" style="background:${x.cor}"></i><span>${esc(x.nome)}</span><b class="num">${moeda(x.valor)}</b></div>`).join('')}</div>`; })()}</div></div>
-      <h3 style="margin:22px 0 12px">Cartões de crédito</h3>
+      <div class="painel painel-cartoes" style="margin-top:16px"><h3><span class="h3-tit">Cartões de crédito</span><button class="bt-cab bt-cab-pri" id="n-cartao">${ic('mais', 15)} Novo cartão</button></h3>
       <div class="grade g-3">${db.cartoes.map(k => { const f = A.faturaAtual(k), usado = A.limiteUsado(k);
         return `<div class="cartao-cc" data-cartao="${k.id}" style="background:linear-gradient(135deg, ${esc(k.cor)}, #111a20);${k.ativo ? '' : 'opacity:.5'}" tabindex="0" role="button" aria-label="Ver faturas do ${esc(k.nome)}">
           <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">${esc(k.nome)}</b><span class="peq" style="opacity:.8;text-transform:uppercase">${esc(k.bandeira || '')}</span></div>
           <div><div class="peq" style="opacity:.8">Fatura atual · vence ${UI.dataBR(f.vencimento)}</div><div class="num" style="font-size:21px;font-weight:800">${moeda(f.total)}</div></div>
-          <div><div class="barra"><i style="width:${Math.min(100, usado / (k.limite || 1) * 100)}%"></i></div><div class="peq" style="display:flex;justify-content:space-between;margin-top:5px;opacity:.85"><span>Disponível ${moeda(k.limite - usado)}</span><span>Fecha dia ${k.dia_fechamento}</span></div></div></div>`; }).join('') || `<div class="painel">${vazio('Nenhum cartão cadastrado.', '<br>Cadastre para acompanhar faturas e limite.')}</div>`}</div>`;
+          <div><div class="barra"><i style="width:${Math.min(100, usado / (k.limite || 1) * 100)}%"></i></div><div class="peq" style="display:flex;justify-content:space-between;margin-top:5px;opacity:.85"><span>Disponível ${moeda(k.limite - usado)}</span><span>Fecha dia ${k.dia_fechamento}</span></div></div></div>`; }).join('') || `<div style="grid-column:1/-1">${vazio('Nenhum cartão cadastrado.', '<br>Cadastre para acompanhar faturas e limite.')}</div>`}</div></div>`;
     $('#n-conta', c).onclick = () => formConta();
     $('#n-cartao', c).onclick = () => formCartao();
     $('#n-transf', c).onclick = () => formTransferencia(null, { conta_id: ativas[0]?.id, conta_destino_id: ativas[1]?.id });
@@ -1270,15 +1264,16 @@ const Telas = (() => {
       }).catch(() => { $('#contato-adm', box).innerHTML = `<a class="bt bt-sec" href="mailto:administracao@vixsulempreendimentos.com.br">✉️ Enviar e-mail</a>`; });
     } else if (abaPerfil === 'pref') {
       box.innerHTML = `<div class="painel"><form id="f-pr" novalidate>
+${campo({ nome: 'idioma', rotulo: 'Idioma', tipo: 'select', valor: Idioma.atual, opcoes: Idioma.OPCOES.map(o => [o[0], o[2] + ' ' + o[1]]), attrs: 'data-sem-traducao' })}
         ${campo({ nome: 'tema', rotulo: 'Aparência', tipo: 'select', valor: pr.tema || '', opcoes: [['', 'Igual ao aparelho'], ['claro', 'Clara'], ['escuro', 'Escura']] })}
         ${campo({ nome: 'inatividade', rotulo: 'Sair sozinho depois de ficar sem usar por', tipo: 'select', valor: String(pr.inatividade || 15), opcoes: [['5', '5 minutos'], ['10', '10 minutos'], ['15', '15 minutos'], ['30', '30 minutos'], ['60', '1 hora']] })}
         <label class="check"><input type="checkbox" name="ocultar" ${pr.ocultar ? 'checked' : ''}> <span>Abrir com os valores escondidos (bom para usar em público)</span></label>
         <div class="acoes"><button class="bt bt-pri">Salvar</button></div></form></div>`;
       const f = $('#f-pr', box);
       f.onsubmit = async e => { e.preventDefault();
-        const prefs = { ...pr, tema: f.tema.value || null, inatividade: +f.inatividade.value, ocultar: f.ocultar.checked };
+        const prefs = { ...pr, tema: f.tema.value || null, inatividade: +f.inatividade.value, ocultar: f.ocultar.checked, idioma: f.idioma.value };
         await tratar(() => Dados.salvarPerfil({ prefs }), 'Preferências salvas.');
-        localStorage.setItem('prumo_tema', prefs.tema || ''); A.aplicarTema(prefs.tema); };
+        localStorage.setItem('prumo_tema', prefs.tema || ''); A.aplicarTema(prefs.tema); if (prefs.idioma !== Idioma.atual) Idioma.definir(prefs.idioma); };
     } else if (abaPerfil === 'seg') {
       box.innerHTML = `<div class="painel" style="margin-bottom:16px"><h3>${ic('cadeado', 18)} Trocar senha</h3><form id="f-sn" novalidate>
           ${campo({ nome: 'atual', rotulo: 'Senha atual', tipo: 'senha', obrig: true })}${campo({ nome: 'nova', rotulo: 'Nova senha', tipo: 'senha', obrig: true, auto: 'new-password' })}<div class="regras" id="rg"></div><div style="height:8px"></div>

@@ -111,9 +111,10 @@ const App = (() => {
   function telaAcesso(conteudo) {
     document.body.classList.remove('privado');
     raiz().innerHTML = `<div class="acesso">${ARTE}<div class="acesso-form"><div class="cartao-acesso entra">${conteudo}</div>${botaoBaixar('acesso-baixar')}
-      <p class="acesso-dono">© ${new Date().getFullYear()} Vixsul Empreendimentos LTDA · CNPJ 64.518.375/0001-20 · <a href="#" id="ac-termos">Termos de uso</a></p></div></div>`;
+      <p class="acesso-dono"><a href="#" id="ac-idioma">${ic('globo', 14)} <span data-sem-traducao>${esc(Idioma.nome())}</span></a> · <a href="#" id="ac-termos">Termos de uso e privacidade</a></p></div></div>`;
     $('#ir-vitrine').onclick = e => { e.preventDefault(); vitrine(); };
     $('#ac-termos').onclick = e => { e.preventDefault(); termos(); };
+    $('#ac-idioma').onclick = e => { e.preventDefault(); escolherIdioma(); };
     raiz().querySelectorAll('[data-instalar]').forEach(b => b.addEventListener('click', instalarApp));
   }
 
@@ -495,6 +496,8 @@ const App = (() => {
         ${p.prefs?.foto ? `<button role="menuitem" id="pp-tirar">${ic('lixo', 18)} Remover foto</button>` : ''}
         ${instalado() ? '' : `<button role="menuitem" id="pp-instalar">${ic('baixarApp', 18)} Baixar o aplicativo</button>`}
         <a role="menuitem" href="#/perfil" id="pp-perfil">${ic('perfil', 18)} Meus dados e segurança</a>
+        <button role="menuitem" id="pp-idioma">${ic('globo', 18)} <span>Idioma</span><span class="pp-extra" data-sem-traducao>${esc(Idioma.nome())}</span></button>
+        <button role="menuitem" id="pp-sobre">${ic('info', 18)} Sobre o Prumo</button>
         <button role="menuitem" class="pp-sair" id="pp-sair">${ic('sair', 18)} Sair</button></div>
       <input type="file" accept="image/*" id="pp-arquivo" hidden>`;
     document.body.appendChild(pop);
@@ -511,6 +514,25 @@ const App = (() => {
     pop.querySelector('#pp-perfil').onclick = fechar;
     const inst = pop.querySelector('#pp-instalar'); if (inst) inst.onclick = () => { fechar(); instalarApp(); };
     pop.querySelector('#pp-sair').onclick = () => { fechar(); sair(); };
+    pop.querySelector('#pp-idioma').onclick = () => { fechar(); escolherIdioma(); };
+    pop.querySelector('#pp-sobre').onclick = () => { fechar(); sobre(); };
+  }
+  // Idioma do aplicativo (fica no aparelho e no perfil, para valer em todos os aparelhos da pessoa)
+  function escolherIdioma() {
+    janela({ titulo: 'Idioma', corpo: `<p class="sub peq" style="margin-top:0">Escolha o idioma do aplicativo</p><div class="lista lista-idiomas">${Idioma.OPCOES.map(([c, n, f]) => `<button type="button" class="item clicavel ${c === Idioma.atual ? 'ativo' : ''}" data-lg="${c}"><span class="ic">${f}</span><span class="meio"><b data-sem-traducao>${n}</b></span>${c === Idioma.atual ? ic('check', 18) : ''}</button>`).join('')}</div>`,
+      aoAbrir: c => c.querySelectorAll('[data-lg]').forEach(b => b.onclick = async () => {
+        const lg = b.dataset.lg; if (lg === Idioma.atual) return;
+        if (db.perfil) { try { await Dados.salvarPerfil({ prefs: { ...(db.perfil.prefs || {}), idioma: lg } }); } catch { } }
+        Idioma.definir(lg);
+      }) });
+  }
+  // Informações do aplicativo (aqui é o lugar de dizer de quem é o Prumo)
+  function sobre() {
+    janela({ titulo: 'Sobre o Prumo', corpo: `<div class="sobre-topo"><img src="img/logo.svg" alt=""><div><b>Prumo</b><small>Versão ${VERSAO}</small></div></div>
+      <div class="sobre-lista"><div><small>Desenvolvido por</small><b data-sem-traducao>${EMPRESA.nome}</b></div><div><small>CNPJ</small><b>${EMPRESA.cnpj}</b></div><div><small>Contato</small><b>${EMPRESA.email}</b></div></div>
+      <div class="acoes"><button type="button" class="bt bt-sec" id="sb-termos">Ler os termos completos</button></div>
+      <p class="peq sub" style="text-align:center;margin-bottom:0">© ${new Date().getFullYear()} <span data-sem-traducao>${EMPRESA.nome}</span>.</p>`,
+      aoAbrir: (c, fechar) => { c.querySelector('#sb-termos').onclick = () => { fechar(); termos(); }; } });
   }
   // Recorta a foto em quadrado e reduz para ficar leve (fica guardada no seu perfil, não vai para nenhum outro serviço)
   function reduzirFoto(arquivo) {
@@ -544,12 +566,12 @@ const App = (() => {
     else if (s.pendentes) { cor = 'sync'; titulo = 'Alterações na fila'; det = `${s.pendentes} aguardando envio`; icone = 'nuvem'; }
     el.className = 'rodape ' + cor;
     el.title = `${titulo} — ${det}`;
-    el.innerHTML = `<i class="rd-ponto" aria-hidden="true"></i><span class="rd-txt"><b>${titulo}</b><small>${esc(det)}</small></span><span class="rd-ver">v${VERSAO}</span>`; void icone;
+    el.innerHTML = `<span class="rd-txt"><b>${titulo} <span class="rd-ver">v${VERSAO}</span></b><small>${esc(det)}</small></span>`; void icone;
     const t = $('#topo-rede'); if (t) { t.hidden = s.online || !Dados.nuvem; t.title = det; }
   }
   addEventListener('prumo-estado', rodape);
   addEventListener('prumo-sincronizou', e => { rodape(); if (db.perfil) { redesenhar(); aviso(`Conexão de volta: ${e.detail.enviados} alteração(ões) enviada(s) ao banco.`, 'ok'); if (e.detail.erros) aviso(`${e.detail.erros} alteração(ões) feita(s) sem internet não puderam ser salvas.`, 'erro'); } });
-  const VERSAO = '2.2.1';
+  const VERSAO = '2.2.2';
 
   // Aviso de nova versão: todo aparelho com o Prumo aberto confere o arquivo versao.json (a cada 3 minutos, ao voltar para a tela e quando a internet volta).
   // Havendo versão nova, aparece a faixa e a tela é atualizada em 1 minuto — tempo para a pessoa terminar o que está fazendo.
@@ -585,12 +607,13 @@ const App = (() => {
     try { await Dados.carregar(); }
     catch (e) { if (!navigator.onLine) { telaLogin('Sem internet e sem cópia dos dados neste aparelho. Conecte-se e entre de novo.'); return; } await Dados.sair(); telaLogin(e.message); return; }
     const p = db.perfil.prefs || {};
+    if (p.idioma && p.idioma !== Idioma.atual && Idioma.OPCOES.some(o => o[0] === p.idioma)) { Idioma.definir(p.idioma); return; }   // mesmo idioma em todos os aparelhos
     aplicarTema(p.tema);
     estado.privado = !!p.ocultar; document.body.classList.toggle('privado', estado.privado);
     raiz().innerHTML = `<div class="app">
       <nav class="menu" aria-label="Menu principal"><a class="marca" href="#/painel"><img src="img/logo.svg" alt=""><b>prumo<i>.</i></b></a>
         ${menuVisivel().map(m => m[0] === '#' ? `<div class="menu-grupo">${m[1]}</div>` : `<a href="#/${m[0]}" data-tela="${m[0]}">${ic(m[2])}<span>${m[1]}</span></a>`).join('')}
-        <div class="rodape" id="rodape-status"></div><div class="menu-dono">© ${new Date().getFullYear()} Vixsul Empreendimentos</div></nav>
+        <div class="rodape" id="rodape-status"></div></nav>
       <div class="principal"><header class="topo"><a class="marca" href="#/painel"><img src="img/logo.svg" alt="Prumo"><b>prumo</b></a><h1 id="titulo"></h1>
         <span class="topo-rede" id="topo-rede" hidden>${ic('semrede', 16)} <span>Sem internet</span></span>
         <button class="bt bt-icone" id="b-olho" title="Esconder/mostrar valores" aria-label="Esconder ou mostrar valores">${ic(estado.privado ? 'olhoF' : 'olho')}</button>

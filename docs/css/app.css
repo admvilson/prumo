@@ -765,3 +765,57 @@ body { font-size: 14.5px; }
 @keyframes faixa-entra { from { opacity: 0; transform: translate(-50%, 16px); } }
 @keyframes faixa-tempo { to { transform: scaleX(0); } }
 @media (max-width: 640px) { .faixa-atualiza { bottom: calc(80px + env(safe-area-inset-bottom)); flex-wrap: wrap; } .faixa-atualiza .bt { width: 100%; } }
+
+/* ================= Prumo 2.2.2 ================= */
+/* Pagar (vermelho) | Receber (verde) */
+.alternar.alt-mov[data-pos="0"]::before { background: linear-gradient(135deg, #E0524A, #C23B33); box-shadow: 0 6px 14px -6px rgba(194,59,51,.65); }
+.alternar.alt-mov[data-pos="1"]::before { background: linear-gradient(135deg, #14A87F, #0B7A5A); box-shadow: 0 6px 14px -6px rgba(11,122,90,.65); }
+.alternar.alt-mov a { padding: 8px 18px; }
+.alternar.alt-mov a.ativo, [data-tema="escuro"] .alternar.alt-mov a.ativo { color: #fff; }
+.alternar.alt-mov a:not(.ativo):first-child svg { color: #D9463E; } .alternar.alt-mov a:not(.ativo):last-child svg { color: #12A37C; }
+
+/* Rodapé: sem ponto, versão ao lado do título */
+.rodape .rd-ponto { display: none; }
+.rodape .rd-txt b { display: flex; align-items: baseline; gap: 6px; }
+.rodape .rd-txt b .rd-ver { font-size: 10.5px; font-weight: 600; color: #5E6E8C; }
+.rodape.off .rd-txt b { color: #FF9A92; } .rodape.aviso .rd-txt b { color: #F3D27A; } .rodape.sync .rd-txt b { color: #A9C4FF; }
+
+/* Contas e Cartões: ações no cabeçalho de cada quadro */
+.painel h3 .h3-acoes { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.bt-cab.bt-cab-pri { background: var(--petroleo); border-color: var(--petroleo); color: #fff; }
+.bt-cab.bt-cab-pri:hover { background: var(--petroleo-esc); border-color: var(--petroleo-esc); }
+[data-tema="escuro"] .bt-cab.bt-cab-pri { color: #08202A; }
+.bt-transf { height: 32px; padding: 0 13px; border-radius: 10px; }
+.painel-cartoes .grade { margin-top: 4px; }
+@media (max-width: 520px) { .painel h3 .bt-transf, .painel h3 .bt-cab { padding: 0 10px; font-size: 12.5px; } }
+/* Menu do perfil: idioma e sobre */
+.pop-perfil .pp-extra { margin-left: auto; font-size: 12px; color: var(--texto-3); font-weight: 600; }
+.lista-idiomas .item { width: 100%; border: 1px solid var(--borda); background: var(--superficie); border-radius: 12px; font: inherit; text-align: left; cursor: pointer; margin-bottom: 8px; padding: 10px 12px; }
+.lista-idiomas .item .ic { font-size: 20px; background: var(--superficie-2); }
+.lista-idiomas .item.ativo { border-color: var(--petroleo); background: var(--petroleo-cla); color: var(--petroleo); }
+.sobre-topo { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.sobre-topo img { width: 52px; height: 52px; }
+.sobre-topo b { display: block; font-size: 20px; } .sobre-topo small { color: var(--texto-3); font-size: 13px; }
+.sobre-lista { display: grid; border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; }
+.sobre-lista div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; font-size: 13.5px; }
+.sobre-lista div + div { border-top: 1px solid var(--borda); }
+.sobre-lista small { color: var(--texto-3); font-size: 13px; } .sobre-lista b { text-align: right; word-break: break-word; }
+.acesso-dono a { display: inline-flex; align-items: center; gap: 5px; }
+/* Campos lado a lado alinhados pelo topo (a ajuda embaixo de um não empurra o vizinho) */
+.grade-2, .grade-3 { align-items: start; }
+label.campo, .campo { align-content: start; }
+.campo input[type="date"], .campo input[type="month"] { padding-top: 10px; padding-bottom: 10px; min-height: 0; }
+.campo input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+/* Entrar / criar conta no celular: faixa escura no topo e o formulário num cartão confortável, em uma coluna */
+@media (max-width: 860px) {
+  .acesso { grid-template-columns: 1fr; grid-template-rows: auto 1fr; min-height: 100dvh; background: var(--fundo); }
+  .acesso-arte { display: block; padding: calc(18px + env(safe-area-inset-top)) 22px 54px; border-radius: 0 0 26px 26px; }
+  .acesso-arte h1 { font-size: 23px; line-height: 1.15; margin: 14px 0 0; max-width: none; }
+  .acesso-arte p, .acesso-arte ul, .acesso-arte small, .acesso-arte .linha-prumo, .acesso-arte .peso { display: none; }
+  .acesso-form { justify-content: flex-start; align-items: stretch; padding: 0 14px calc(24px + env(safe-area-inset-bottom)); margin-top: -34px; position: relative; z-index: 1; }
+  .cartao-acesso { max-width: 480px; margin: 0 auto; background: var(--superficie); border-radius: 20px; padding: 22px 20px 20px; box-shadow: 0 18px 40px -22px rgba(11,27,51,.45); }
+  .cartao-acesso h2 { font-size: 22px; }
+  .cartao-acesso .sub { margin-bottom: 16px; }
+  .acesso-baixar { max-width: 480px; }
+  .acesso-dono { margin: 14px auto 0; }
+}
