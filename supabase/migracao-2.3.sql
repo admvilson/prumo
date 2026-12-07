@@ -44,8 +44,10 @@ grant execute on function prumo_privado.espaco() to authenticated;
 -- Acesso liberado: o próprio plano ou o plano do dono da família
 create or replace function prumo_privado.acesso_ok() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from prumo.perfis p where p.id in (auth.uid(), prumo_privado.espaco())
-                   and p.status = 'ativo' and (p.acesso_ate is null or p.acesso_ate >= current_date))
+  select exists (select 1 from prumo.perfis p where p.id = auth.uid() and p.status = 'ativo' and (p.acesso_ate is null or p.acesso_ate >= current_date))
+      or (prumo_privado.espaco() <> auth.uid()
+          and not exists (select 1 from prumo.perfis p where p.id = auth.uid() and p.status = 'bloqueado')
+          and exists (select 1 from prumo.perfis d where d.id = prumo_privado.espaco() and d.status = 'ativo' and (d.acesso_ate is null or d.acesso_ate >= current_date)))
 $$;
 
 create or replace function prumo_privado.dono(uid uuid) returns boolean
