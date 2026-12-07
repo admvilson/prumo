@@ -1,6 +1,8 @@
+/*! Prumo — © 2026 Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20). Todos os direitos reservados. Software proprietário: proibida a cópia, modificação ou distribuição sem autorização escrita. */
 /* Prumo — camada de dados: Supabase (nuvem) ou modo demonstração (neste aparelho) */
 'use strict';
-const TABELAS = ['contas', 'cartoes', 'categorias', 'favorecidos', 'lancamentos', 'orcamentos', 'metas', 'aportes'];
+const TABELAS = ['contas', 'cartoes', 'categorias', 'favorecidos', 'lancamentos', 'orcamentos', 'metas', 'aportes', 'dividas', 'bens'];
+const TABELAS_NOVAS = ['dividas', 'bens'];   // criadas na versão 2.2 (se o banco ainda não tiver, a tela fica vazia)
 
 const Dados = (() => {
   const C = window.PRUMO_CONFIG || {};
@@ -58,7 +60,7 @@ const Dados = (() => {
       cat('Dívidas e juros', 'despesa', 'essencial', '#8C2F39', '⚠️'), cat('Outras despesas', 'despesa', 'estilo', '#7A8B94', '📦'),
     ];
     return { categorias, contas: [{ id: uuid(), user_id: uid, nome: 'Carteira', tipo: 'carteira', banco: null, saldo_inicial: 0, cor: '#E2A93B', ativa: true, criado_em: agora }],
-      cartoes: [], favorecidos: [], lancamentos: [], orcamentos: [], metas: [], aportes: [], auditoria: [] };
+      cartoes: [], favorecidos: [], lancamentos: [], orcamentos: [], metas: [], aportes: [], dividas: [], bens: [], auditoria: [] };
   }
 
   // Exemplo com movimentação de 6 meses, para a demonstração já mostrar gráficos
@@ -357,6 +359,14 @@ const Dados = (() => {
       else if (acao === 'estender') { p.status = 'ativo'; p.acesso_ate = meses ? somaMeses(p.acesso_ate, meses) : null; }
       demo.gravar(s); return { ok: true };
     },
+    // Cobrança feita pelo administrador para um cliente (valor livre, com desconto se quiser)
+    async cobrar(id, valor, meses, obs) {
+      if (nuvem) return rpcAdm('adm_cobrar', { p_id: id, p_valor: valor, p_meses: meses, p_obs: obs || null });
+      const s = demo.ler(); if (!s.dados[id]) return { ok: false, erro: 'Não encontrado.' };
+      s.pagamentos.forEach(x => { if (x.user_id === id && ['aguardando', 'informado'].includes(x.status)) x.status = 'cancelado'; });
+      s.pagamentos.push({ id: uuid(), user_id: id, txid: txidLocal(), valor: Number(valor), meses, status: 'aguardando', obs_admin: obs || null, criado_em: new Date().toISOString() });
+      demo.gravar(s); return { ok: true };
+    },
     async salvarConfig(cfg) {
       if (nuvem) return rpcAdm('adm_salvar_config', { p: cfg });
       const s = demo.ler(); s.venda = { ...s.venda, ...cfg, preco: Number(cfg.preco), meses: Number(cfg.meses) }; demo.gravar(s); return { ok: true };
@@ -451,7 +461,7 @@ const Dados = (() => {
     const linhas = [];
     for (let de = 0; ; de += 1000) {
       const { data, error } = await sb.from(tabela).select('*').order('criado_em').range(de, de + 999);
-      if (error) throw new Error(msgErro(error));
+      if (error) { if (TABELAS_NOVAS.includes(tabela) && /does not exist|schema cache|not find/i.test(error.message || '')) return []; throw new Error(msgErro(error)); }
       linhas.push(...data);
       if (data.length < 1000) break;
     }
@@ -484,17 +494,18 @@ const Dados = (() => {
     } else {
       const s = demo.ler(), d = s.dados[s.sessao];
       if (!d) throw new Error('Sessão inválida');
-      db.perfil = d.perfil; TABELAS.forEach(t => (db[t] = d[t]));
+      db.perfil = d.perfil; TABELAS.forEach(t => (db[t] = d[t] || []));
     }
     return db;
   }
 
-  const numerico = ['valor', 'saldo_inicial', 'limite', 'valor_alvo'];
+  const numerico = ['valor', 'saldo_inicial', 'limite', 'valor_alvo', 'saldo', 'taxa', 'parcela'];
   const normaliza = r => { numerico.forEach(k => { if (r[k] != null) r[k] = Number(r[k]); }); return r; };
 
   function demoMexer(fn) {
     const s = demo.ler(), d = s.dados[s.sessao];
     if (!d) throw new Error('Sessão expirada. Entre de novo.');
+    TABELAS.forEach(t => (d[t] ||= []));
     const r = fn(d, s); demo.gravar(s); return r;
   }
 

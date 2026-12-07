@@ -1,3 +1,4 @@
+/*! Prumo — © 2026 Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20). Todos os direitos reservados. Software proprietário: proibida a cópia, modificação ou distribuição sem autorização escrita. */
 /* Prumo — gera o "PIX copia e cola" (BR Code do Banco Central) e o QR code, sem serviço externo */
 'use strict';
 const Pix = (() => {

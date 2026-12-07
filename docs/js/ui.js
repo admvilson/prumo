@@ -1,3 +1,4 @@
+/*! Prumo — © 2026 Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20). Todos os direitos reservados. Software proprietário: proibida a cópia, modificação ou distribuição sem autorização escrita. */
 /* Prumo — utilidades de tela, ícones, janelas, avisos e gráficos */
 'use strict';
 const UI = (() => {
@@ -56,6 +57,10 @@ const UI = (() => {
     pagar: 'M12 4v14M6 12l6 6 6-6M4 21h16', receber: 'M12 20V6M6 12l6-6 6 6M4 3h16',
     camera: 'M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', nuvem: 'M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z',
     semrede: 'M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 4.2-2.6M14.8 10.3A10 10 0 0 1 19 12.9M1.4 9a15 15 0 0 1 4.3-2.7M10.7 5.1A15 15 0 0 1 22.6 9M12 20h.01',
+    mov: 'M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4', lista: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
+    cal: 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01',
+    balanca: 'M12 3v18M7 21h10M4 7h16M4 7l-3 7a3 3 0 0 0 6 0zM20 7l-3 7a3 3 0 0 0 6 0z', casa: 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6',
+    carteira: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4 2 4M16 14h.01', baixarApp: 'M12 3v11M7 9l5 5 5-5M5 21h14',
     transf: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4', cofre: 'M3 5h18v15H3zM7 20v2M17 20v2M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 9V7M15 12h2',
   };
   const ic = (n, t = 20) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
@@ -104,15 +109,24 @@ const UI = (() => {
 
   // ---------- Campos de formulário com validação ----------
   // def: {nome, rotulo, tipo, valor, mascara, obrig, valida:(v,form)=>msg|'' , opcoes:[[v,t]], ajuda, attrs}
+  // Campos de dinheiro: rótulo com "(R$)" ganha o "R$" dentro da caixa e a máscara 1.234,56 sozinho.
+  // Campos de porcentagem: rótulo com "(%" ganha o "%" e a máscara 0,95.
   function campo(d) {
     const id = 'c_' + d.nome + '_' + Math.random().toString(36).slice(2, 7);
-    const attrs = `id="${id}" name="${esc(d.nome)}" ${d.obrig ? 'required aria-required="true"' : ''} ${d.attrs || ''}`;
+    const moedaCampo = d.moeda ?? /\(R\$\)/.test(d.rotulo || ''), pctCampo = d.pct ?? /\(%/.test(d.rotulo || '');
+    const rotulo = String(d.rotulo || '').replace(/\s*\(R\$\)/, '');
+    const extraMask = moedaCampo ? `data-moeda="${d.sinal ? 'sinal' : '1'}" inputmode="${d.sinal ? 'text' : 'numeric'}" autocomplete="off" placeholder="0,00"` : pctCampo ? 'data-pct inputmode="decimal" autocomplete="off"' : '';
+    const outros = extraMask ? (d.attrs || '').replace(/inputmode="[^"]*"|placeholder="0,00"|autocomplete="off"/g, '') : (d.attrs || '');
+    const attrs = `id="${id}" name="${esc(d.nome)}" ${d.obrig ? 'required aria-required="true"' : ''} ${extraMask} ${outros}`;
     let input;
     if (d.tipo === 'select') input = `<select ${attrs}>${(d.opcoes || []).map(([v, t, extra]) => `<option value="${esc(v)}" ${String(v) === String(d.valor ?? '') ? 'selected' : ''} ${extra || ''}>${esc(t)}</option>`).join('')}</select>`;
     else if (d.tipo === 'textarea') input = `<textarea ${attrs} maxlength="${d.max || 1000}">${esc(d.valor)}</textarea>`;
     else if (d.tipo === 'senha') input = `<div class="senha-caixa"><input type="password" ${attrs} value="${esc(d.valor)}" maxlength="72" autocomplete="${d.auto || 'current-password'}"><button type="button" data-ver-senha aria-label="Mostrar senha">${ic('olho', 18)}</button></div>`;
-    else input = `<input type="${d.tipo || 'text'}" ${attrs} value="${esc(d.valor)}" ${d.max ? `maxlength="${d.max}"` : ''}>`;
-    return `<label class="campo" data-campo="${esc(d.nome)}"><span>${esc(d.rotulo)}${d.obrig ? '' : ' <small class="sub">(opcional)</small>'}</span>${input}${d.ajuda ? `<small class="ajuda">${d.ajuda}</small>` : ''}<small class="msg" aria-live="polite"></small></label>`;
+    else input = `<input type="${d.tipo || 'text'}" ${attrs} value="${esc(d.valor)}" ${d.max ? `maxlength="${d.max}"` : moedaCampo ? 'maxlength="18"' : ''}>`;
+    if (moedaCampo) input = `<div class="caixa-un"><i>R$</i>${input}</div>`;
+    else if (pctCampo) input = `<div class="caixa-un fim">${input}<i>%</i></div>`;
+    const marca = d.obrig ? ' <b class="obrig" aria-hidden="true">*</b>' : d.opcional === false || /readonly/.test(d.attrs || '') ? '' : ' <small class="sub">(opcional)</small>';
+    return `<label class="campo" data-campo="${esc(d.nome)}"><span>${esc(rotulo)}${marca}</span>${input}${d.ajuda ? `<small class="ajuda">${d.ajuda}</small>` : ''}<small class="msg" aria-live="polite"></small></label>`;
   }
 
   function ligarForm(form, regras = {}) {
@@ -120,7 +134,8 @@ const UI = (() => {
       const el = form.elements[nome]; if (!el) return '';
       const r = regras[nome]; const v = el.value;
       if (el.required && !String(v).trim()) return 'Campo obrigatório.';
-      if (r && (String(v).trim() || r.sempre)) return r.valida(v, form) || '';
+      if (r?.valida && (String(v).trim() || r.sempre)) return r.valida(v, form) || '';
+      if (String(v).trim() && el.dataset?.moeda && isNaN(V.valor(v))) return 'Valor inválido. Ex.: 1.250,00';
       return '';
     };
     const mostrar = (nome, msg) => {
@@ -129,6 +144,14 @@ const UI = (() => {
       box.querySelector('.msg').textContent = msg;
       form.elements[nome].setAttribute('aria-invalid', msg ? 'true' : 'false');
     };
+    // máscara automática em todo campo de dinheiro ou porcentagem que não tenha regra própria de máscara
+    [...form.querySelectorAll('[data-moeda],[data-pct]')].forEach(el => {
+      if (regras[el.name]?.mascara) return;
+      const m = el.dataset.moeda === 'sinal' ? V.mascaras.dinheiroSinal : el.dataset.moeda ? V.mascaras.dinheiro : V.mascaras.pct;
+      regras[el.name] = { ...(regras[el.name] || {}), mascara: m };
+    });
+    // e-mail sem espaços e em minúsculas; dias do mês só de 1 a 31
+    [...form.querySelectorAll('input[type=email]')].forEach(el => { if (!regras[el.name]?.mascara) regras[el.name] = { ...(regras[el.name] || {}), mascara: V.mascaras.email }; });
     Object.entries(regras).forEach(([nome, r]) => {
       const el = form.elements[nome]; if (!el) return;
       if (r.mascara) el.addEventListener('input', () => {

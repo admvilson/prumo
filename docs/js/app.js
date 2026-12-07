@@ -1,3 +1,4 @@
+/*! Prumo — © 2026 Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20). Todos os direitos reservados. Software proprietário: proibida a cópia, modificação ou distribuição sem autorização escrita. */
 /* Prumo — núcleo: acesso (login, cadastro, recuperação, duas etapas), rotas, cálculos financeiros */
 'use strict';
 const App = (() => {
@@ -109,8 +110,11 @@ const App = (() => {
 
   function telaAcesso(conteudo) {
     document.body.classList.remove('privado');
-    raiz().innerHTML = `<div class="acesso">${ARTE}<div class="acesso-form"><div class="cartao-acesso entra">${conteudo}</div></div></div>`;
+    raiz().innerHTML = `<div class="acesso">${ARTE}<div class="acesso-form"><div class="cartao-acesso entra">${conteudo}</div>${botaoBaixar('acesso-baixar')}
+      <p class="acesso-dono">© ${new Date().getFullYear()} Vixsul Empreendimentos LTDA · CNPJ 64.518.375/0001-20 · <a href="#" id="ac-termos">Termos de uso</a></p></div></div>`;
     $('#ir-vitrine').onclick = e => { e.preventDefault(); vitrine(); };
+    $('#ac-termos').onclick = e => { e.preventDefault(); termos(); };
+    raiz().querySelectorAll('[data-instalar]').forEach(b => b.addEventListener('click', instalarApp));
   }
 
   // =================== PÁGINA DE APRESENTAÇÃO (VENDAS) ===================
@@ -122,7 +126,7 @@ const App = (() => {
     const porMes = cfg.meses ? UI.moedaTxt((cfg.preco || 0) / cfg.meses) : null;
     const RECURSOS = [
       ['📊', 'Painel que mostra a verdade', 'Saldo de hoje, saldo previsto para o fim do mês e para onde foi cada real, em gráficos claros.'],
-      ['🧱', 'Fixos × variáveis', 'Separe o que é compromisso todo mês do que dá para cortar. Saiba exatamente onde economizar.'],
+      ['⚖️', 'Fixos × variáveis', 'Separe o que é compromisso todo mês do que dá para cortar. Saiba exatamente onde economizar.'],
       ['💳', 'Cartões sem surpresa', 'Faturas calculadas pela data de fechamento, parcelas no lugar certo e limite disponível na hora.'],
       ['🎯', 'Metas que andam', 'Viagem, reserva, carro: o Prumo diz quanto guardar por mês para chegar lá no prazo.'],
       ['🔔', 'Contas a pagar', 'Lista e calendário com o que vence, alerta de atraso e baixa com um toque.'],
@@ -139,12 +143,12 @@ const App = (() => {
     raiz().innerHTML = `<div class="vitrine">
       <header class="vt-topo"><a class="marca" href="#"><img src="img/logo.svg" alt=""><b>prumo<i>.</i></b></a>
         <nav><a class="bt bt-link so-grande" href="#recursos" style="color:#C3CFE2">Recursos</a><a class="bt bt-link so-grande" href="#seguranca" style="color:#C3CFE2">Segurança</a><a class="bt bt-link so-grande" href="#preco" style="color:#C3CFE2">Preço</a>
-        <button class="bt bt-claro" data-ir="login">Entrar</button><button class="bt bt-ouro" data-ir="cadastro">Começar</button></nav></header>
+        ${instalado() ? '' : `<button class="bt bt-claro bt-icone-txt" data-instalar title="Baixar o aplicativo">${ic('baixarApp', 18)}<span class="so-grande">Baixar app</span></button>`}<button class="bt bt-claro" data-ir="login">Entrar</button><button class="bt bt-ouro" data-ir="cadastro">Começar</button></nav></header>
       <section class="vt-heroi">
         <div><span class="vt-selo entra">🔒 Proteção de nível bancário</span>
           <h1 class="entra" style="--i:1">Seu dinheiro, <em>no prumo.</em><br>Sem planilha, sem susto.</h1>
           <p class="lead entra" style="--i:2">O Prumo organiza contas, cartões, custos fixos e variáveis, metas e contas a pagar num só lugar, no computador e no celular. Você enxerga o mês inteiro antes dele acontecer.</p>
-          <div class="vt-acoes entra" style="--i:3"><button class="bt bt-ouro bt-grande" data-ir="cadastro">Quero organizar minhas finanças</button><button class="bt bt-claro bt-grande" data-ir="codigo">Tenho um código</button></div>${instalado() ? "" : `<button class="bt bt-link vt-instalar entra" style="--i:4" data-instalar>${ic("celular", 18)} Instalar o aplicativo no celular</button>`}
+          <div class="vt-acoes entra" style="--i:3"><button class="bt bt-ouro bt-grande" data-ir="cadastro">Quero organizar minhas finanças</button><button class="bt bt-claro bt-grande" data-ir="codigo">Tenho um código</button></div>${botaoBaixar('entra vt-baixar')}
           <div class="vt-confia entra" style="--i:4"><span>✓ Sem anúncios</span><span>✓ Seus dados não são vendidos</span><span>✓ Funciona no celular</span></div></div>
         <div class="vt-tela entra" style="--i:2"><div class="vt-celular"><div class="tela">
           <div class="vt-mini escuro"><small>Saldo em contas</small><b data-conta="24732.39">R$ 0,00</b></div>
@@ -168,8 +172,11 @@ const App = (() => {
         <details class="revelar"><summary>Como funciona o pagamento?</summary><p>Você cria a conta, paga via PIX com o QR code que aparece na tela e avisa pelo botão “Já paguei”. Assim que o pagamento é confirmado, o acesso é liberado.</p></details>
         <details class="revelar"><summary>O que é o código de convite?</summary><p>É um código de uso único entregue pelo administrador do Prumo. Com ele, a conta é criada já liberada, sem pagamento.</p></details>
         <details class="revelar"><summary>Quem pode ver meus dados?</summary><p>Só você. Nem o administrador do sistema consegue ver seus lançamentos: as regras de acesso ficam dentro do banco de dados.</p></details>
-        <details class="revelar"><summary>E se eu esquecer a senha?</summary><p>Ao criar a conta você recebe um código de recuperação. Com ele e seu CPF você cria uma nova senha a qualquer momento.</p></details></div></section>
-      <footer class="vt-rodape"><a class="marca" href="#" style="justify-content:center;margin-bottom:10px"><img src="img/logo.svg" alt=""><b style="color:#fff">prumo<i>.</i></b></a>Suas finanças no prumo. · <a href="#" id="vt-termos">Termos e privacidade</a>${Dados.nuvem ? '' : ' · Modo demonstração'}</footer></div>`;
+        <details class="revelar"><summary>E se eu esquecer a senha?</summary><p>Ao criar a conta você recebe um código de recuperação. Com ele e seu CPF você cria uma nova senha a qualquer momento.</p></details>
+        <details class="revelar"><summary>Como instalo no celular?</summary><p>Toque em “Baixar o aplicativo”. No Android a instalação abre na hora. No iPhone, abra pelo Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p></details>
+        <details class="revelar"><summary>Quem é o dono do Prumo?</summary><p>O Prumo é criação e propriedade intelectual da Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20), que também é a responsável pelo tratamento dos seus dados, conforme a LGPD.</p></details></div></section>
+      <footer class="vt-rodape"><a class="marca" href="#" style="justify-content:center;margin-bottom:10px"><img src="img/logo.svg" alt=""><b style="color:#fff">prumo<i>.</i></b></a>Suas finanças no prumo. · <a href="#" id="vt-termos">Termos de uso e privacidade</a>${Dados.nuvem ? '' : ' · Modo demonstração'}
+        <div class="vt-dono">Prumo é um software de propriedade da <b>Vixsul Empreendimentos LTDA</b> · CNPJ 64.518.375/0001-20<br>© ${new Date().getFullYear()} Vixsul Empreendimentos. Todos os direitos reservados. Proibida a cópia, reprodução ou distribuição, total ou parcial.</div></footer></div>`;
     raiz().querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const d = b.dataset.ir; d === 'login' ? telaLogin() : telaCadastro(d === 'codigo' ? 'codigo' : 'pix'); }));
     raiz().querySelectorAll('[data-instalar]').forEach(b => b.addEventListener('click', instalarApp));
     $('#vt-termos').onclick = e => { e.preventDefault(); termos(); };
@@ -291,7 +298,7 @@ const App = (() => {
         ${campo({ nome: 'senha', rotulo: 'Crie uma senha', tipo: 'senha', obrig: true, auto: 'new-password' })}
         <div class="forca" data-n="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="regras" id="regras"></div><div style="height:10px"></div>
         ${campo({ nome: 'senha2', rotulo: 'Repita a senha', tipo: 'senha', obrig: true, auto: 'new-password' })}
-        <div data-campo="termos"><label class="check" style="margin-bottom:2px"><input type="checkbox" name="termos"> <span>Li e aceito os <a href="#" id="ver-termos">termos de uso e a política de privacidade</a>.</span></label><small class="msg neg peq"></small></div><div style="height:12px"></div>
+        <div data-campo="termos"><label class="check" style="margin-bottom:2px"><input type="checkbox" name="termos"> <span>Li e aceito os <a href="#" id="ver-termos">Termos de Uso, a Licença e a Política de Privacidade</a> do Prumo, da Vixsul Empreendimentos LTDA.</span></label><small class="msg neg peq"></small></div><div style="height:12px"></div>
         ${Dados.nuvem ? '' : '<label class="check"><input type="checkbox" name="exemplo" checked> <span>Preencher com dados de exemplo (só na demonstração)</span></label>'}
         <button class="bt bt-pri bt-bloco bt-grande" type="submit" id="b-criar">${modo === 'codigo' ? 'Criar minha conta' : 'Criar conta e ir para o pagamento'}</button>
       </form><button class="bt bt-link" id="ir-login" style="margin-top:10px">Já tenho conta — entrar</button>${SELO}`);
@@ -384,59 +391,90 @@ const App = (() => {
     });
   }
 
+  // Termos de Uso, Licença e Política de Privacidade (versão exibida no cadastro e no rodapé)
+  const EMPRESA = { nome: 'Vixsul Empreendimentos LTDA', cnpj: '64.518.375/0001-20', sede: 'Rua Markimann Carvalho de Oliveira, 12, Anedilha de Carvalho, Itarantim/BA, CEP 45780-000', email: 'administracao@vixsulempreendimentos.com.br' };
+  const TERMOS_VERSAO = '2.2 — vigente desde 06/12/2026';
   function termos() {
-    janela({ titulo: 'Termos de uso e privacidade', corpo: `<div class="peq" style="display:grid;gap:10px">
-      <p><b>O que é o Prumo.</b> Um aplicativo gratuito para organizar suas finanças pessoais. Ele não movimenta dinheiro, não acessa sua conta bancária e não dá recomendação de investimento.</p>
-      <p><b>Quais dados guardamos.</b> Nome, CPF, data de nascimento, e-mail e celular (para identificar você), e as informações financeiras que você mesmo cadastrar.</p>
-      <p><b>Para que usamos.</b> Só para fazer o aplicativo funcionar para você. Não vendemos, não compartilhamos e não usamos para publicidade.</p>
-      <p><b>Como protegemos.</b> Conexão criptografada (HTTPS), senha guardada apenas como código irreversível (hash), regras no banco de dados que impedem qualquer pessoa de ver dados de outra, limite de tentativas de acesso, saída automática por inatividade, verificação em duas etapas opcional e histórico de atividades.</p>
-      <p><b>Seus direitos (LGPD — Lei 13.709/2018).</b> Você pode ver, corrigir e baixar todos os seus dados, e excluir sua conta a qualquer momento pela tela "Perfil e segurança". A exclusão apaga tudo de forma definitiva.</p>
-      <p><b>Sua parte.</b> Use uma senha forte e só sua, guarde o código de recuperação e saia do aplicativo em aparelhos de outras pessoas.</p></div>` });
+    const s = (n, t, c) => `<section><h4>${n}. ${t}</h4>${c}</section>`;
+    janela({ titulo: 'Termos de Uso, Licença e Privacidade', largo: true, corpo: `<div class="termos">
+      <p class="termos-topo"><b>Prumo</b> — software de gestão financeira pessoal. Titular: <b>${EMPRESA.nome}</b>, pessoa jurídica de direito privado, inscrita no CNPJ sob o nº <b>${EMPRESA.cnpj}</b>, com sede na ${EMPRESA.sede} (“<b>Vixsul</b>”). Versão ${TERMOS_VERSAO}.</p>
+      <p>Ao criar uma conta ou usar o Prumo, você (“<b>Usuário</b>”) declara que leu, entendeu e aceita integralmente estes Termos. Se não concordar, não use o aplicativo.</p>
+      ${s(1, 'Propriedade intelectual', `<p>O Prumo — incluindo nome, marca, logotipo, identidade visual, telas, textos, ícones, cálculos, organização das funções, banco de dados, código-fonte e código-objeto, documentação e todas as versões, atualizações e obras derivadas — é <b>criação e propriedade intelectual exclusiva da Vixsul</b>, protegida pela Lei de Software (Lei 9.609/1998), pela Lei de Direitos Autorais (Lei 9.610/1998), pela Lei de Propriedade Industrial (Lei 9.279/1996) e pelos tratados internacionais aplicáveis.</p>
+        <p>Nada nestes Termos transfere ao Usuário, a parceiros ou a terceiros qualquer direito de propriedade sobre o Prumo. O fato de o código ser executado no navegador ou estar hospedado em serviço de terceiros <b>não o torna público, livre ou de código aberto</b>. Todos os direitos não concedidos expressamente ficam reservados à Vixsul.</p>`)}
+      ${s(2, 'Licença de uso', `<p>A Vixsul concede ao Usuário uma licença de uso <b>pessoal, limitada, não exclusiva, intransferível, não sublicenciável, onerosa e revogável</b>, somente para organizar as próprias finanças, pelo prazo do plano contratado ou cedido.</p>
+        <p>É <b>proibido</b>, sem autorização prévia e por escrito da Vixsul: copiar, reproduzir, modificar, traduzir, adaptar ou criar obras derivadas; fazer engenharia reversa, descompilar ou desmontar; extrair o código, o desenho das telas ou a estrutura do banco de dados; revender, alugar, emprestar, compartilhar o acesso ou explorar comercialmente o Prumo; usar o nome ou a marca Prumo ou Vixsul; usar robôs ou meios automatizados para acessar o sistema; tentar burlar a segurança, o pagamento ou os limites do plano. A violação sujeita o infrator às sanções civis e criminais previstas em lei (inclusive art. 12 da Lei 9.609/1998 e art. 184 do Código Penal), além de indenização por perdas e danos.</p>`)}
+      ${s(3, 'O que o Prumo é (e o que não é)', `<p>O Prumo é uma ferramenta de <b>organização e controle</b> de finanças pessoais. Ele <b>não</b> é banco, instituição de pagamento, corretora ou consultoria; <b>não</b> movimenta dinheiro, <b>não</b> acessa contas bancárias e <b>não</b> faz recomendação de investimento. Os números, simulações, notas e dicas são estimativas feitas a partir dos dados informados pelo próprio Usuário e servem apenas de apoio — as decisões financeiras são de responsabilidade exclusiva do Usuário.</p>`)}
+      ${s(4, 'Cadastro e conta', `<p>O cadastro exige dados verdadeiros e completos: nome, <b>CPF (que é o login de acesso)</b>, data de nascimento, e-mail e celular. Cada CPF pode ter uma única conta, que é pessoal e intransferível. Menores de 18 anos só podem usar com autorização e acompanhamento do responsável legal. O Usuário é responsável por manter a senha e o código de recuperação em segredo e por tudo o que for feito com eles.</p>`)}
+      ${s(5, 'Planos, pagamento e acesso', `<p>O Prumo é um software <b>pago</b>. O acesso é liberado após a confirmação do pagamento (PIX) e vale pelo prazo do plano. Acessos sem custo, por código de convite ou concedidos pela administração, são <b>cortesia da Vixsul</b>, valem pelo prazo indicado e podem ser encerrados ao fim desse prazo. Valores, prazos e eventuais descontos são definidos pela Vixsul e informados antes do pagamento; alterações de plano são feitas pelo administrador.</p>
+        <p>Vencido o prazo sem renovação, o acesso às telas é suspenso, mas os dados ficam guardados para quando o Usuário renovar. Nas contratações pela internet, o Usuário pode desistir em até <b>7 (sete) dias</b> do pagamento, com devolução do valor (art. 49 do Código de Defesa do Consumidor).</p>`)}
+      ${s(6, 'Privacidade e proteção de dados (LGPD)', `<p><b>Controladora:</b> ${EMPRESA.nome}. <b>Contato do encarregado (DPO):</b> ${EMPRESA.email}.</p>
+        <p><b>Dados tratados:</b> dados de cadastro (nome, CPF, nascimento, e-mail, celular, foto, se você colocar), dados financeiros que você mesmo registra e registros de acesso (data, hora e IP), que a lei manda guardar por 6 meses (Marco Civil da Internet, art. 15).</p>
+        <p><b>Finalidades e bases legais:</b> prestar o serviço contratado (execução de contrato, art. 7º, V), cumprir obrigações legais (art. 7º, II), garantir a segurança e prevenir fraudes (legítimo interesse, art. 7º, IX) e cobrar o plano. <b>Não vendemos, não alugamos e não usamos seus dados para publicidade.</b> A administração do Prumo vê apenas dados de cadastro e de pagamento — <b>nunca</b> os lançamentos financeiros de ninguém, por regra do próprio banco de dados.</p>
+        <p><b>Compartilhamento:</b> somente com fornecedores de infraestrutura necessários para o funcionamento (hospedagem e banco de dados em nuvem), que podem ficar fora do Brasil, com garantias adequadas (art. 33 da LGPD), e com autoridades, quando houver ordem legal.</p>
+        <p><b>Seus direitos (art. 18):</b> confirmar o tratamento, acessar, corrigir, baixar (portabilidade), excluir e revogar o consentimento. Tudo isso pode ser feito no próprio aplicativo, em <b>Meus dados e segurança</b>, ou pelo e-mail do encarregado. A exclusão da conta apaga os dados de forma definitiva, salvo os que a lei manda guardar.</p>`)}
+      ${s(7, 'Segurança', `<p>Usamos conexão criptografada (HTTPS), senha guardada apenas como código irreversível, regras no banco de dados que isolam os dados de cada pessoa, bloqueio após tentativas erradas, saída automática por inatividade, verificação em duas etapas opcional e histórico de atividades. Nenhum sistema é 100% invulnerável; em caso de incidente relevante, o Usuário e a ANPD serão comunicados (art. 48 da LGPD).</p>`)}
+      ${s(8, 'Responsabilidades', `<p>A Vixsul se empenha para manter o Prumo disponível e correto, mas não garante funcionamento ininterrupto nem livre de erros, e não responde por: decisões tomadas pelo Usuário com base nas informações do aplicativo; dados digitados errado; falhas de internet, do aparelho ou de serviços de terceiros; uso indevido da conta por quem tenha a senha do Usuário. Nada nestes Termos afasta direitos garantidos ao consumidor pelo CDC.</p>`)}
+      ${s(9, 'Suspensão e encerramento', `<p>A Vixsul pode suspender ou encerrar contas que violem estes Termos, a lei ou a propriedade intelectual da Vixsul. O Usuário pode encerrar a própria conta quando quiser.</p>`)}
+      ${s(10, 'Alterações', `<p>Estes Termos podem ser atualizados. Mudanças importantes serão avisadas no aplicativo; continuar usando depois do aviso significa concordar com a nova versão.</p>`)}
+      ${s(11, 'Lei e foro', `<p>Aplica-se a lei brasileira. Fica eleito o foro da Comarca de Itarantim/BA, sede da Vixsul, ressalvado o direito do consumidor de propor ação no foro do seu domicílio.</p>`)}
+      <p class="termos-rodape">© ${new Date().getFullYear()} ${EMPRESA.nome} · CNPJ ${EMPRESA.cnpj}. Prumo e o logotipo do Prumo são sinais distintivos da Vixsul. Todos os direitos reservados.</p></div>` });
   }
 
   // =================== APLICATIVO ===================
+  // Menu em grupos, na ordem do uso: acompanhar → registrar → planejar → analisar → ajustar
   const MENU = [
-    ['painel', 'Painel', 'painel'], ['pagar', 'Contas a pagar', 'pagar'], ['receber', 'Contas a receber', 'receber'], ['contas', 'Contas e cartões', 'contas'],
-    ['orcamentos', 'Orçamentos', 'orc'], ['metas', 'Metas e investimentos', 'metas'], ['relatorios', 'Relatórios', 'relat'],
-    '-', ['cadastros', 'Categorias e favorecidos', 'cad'], ['importar', 'Importar extrato', 'importar'], ['simuladores', 'Simuladores', 'simul'], ['perfil', 'Perfil e segurança', 'perfil'], ['admin', 'Administração', 'escudo'],
+    ['painel', 'Painel', 'painel'],
+    ['#', 'Dia a dia'], ['movimentacoes', 'Movimentações', 'mov'], ['contas', 'Contas e cartões', 'contas'],
+    ['#', 'Planejamento'], ['orcamentos', 'Orçamentos', 'orc'], ['metas', 'Metas e investimentos', 'metas'], ['patrimonio', 'Dívidas e patrimônio', 'balanca'],
+    ['#', 'Análises'], ['relatorios', 'Relatórios', 'relat'], ['simuladores', 'Simuladores', 'simul'],
+    ['#', 'Ajustes'], ['cadastros', 'Categorias e favorecidos', 'cad'], ['importar', 'Importar extrato', 'importar'], ['admin', 'Administração', 'escudo'],
   ];
-  // "Perfil e segurança" abre pela foto, no alto da tela, por isso não aparece no menu
-  const menuVisivel = () => MENU.filter(m => m === '-' || (m[0] !== 'perfil' && (m[0] !== 'admin' || db.perfil?.admin)));
-  const NAV_BAIXO = [['painel', 'Painel', 'painel'], ['pagar', 'A pagar', 'pagar'], ['receber', 'A receber', 'receber'], ['contas', 'Contas', 'contas']];
+  // telas que existem mas não aparecem no menu: contas a pagar/receber ficam dentro de "Movimentações"; o perfil abre pela foto
+  const TITULOS = { pagar: 'Movimentações', receber: 'Movimentações', perfil: 'Meus dados e segurança' };
+  const TELAS_OK = ['painel', 'pagar', 'receber', 'contas', 'orcamentos', 'metas', 'patrimonio', 'relatorios', 'simuladores', 'cadastros', 'importar', 'perfil', 'admin'];
+  const menuVisivel = () => MENU.filter(m => m[0] !== 'admin' || db.perfil?.admin);
+  const NAV_BAIXO = [['painel', 'Painel', 'painel'], ['movimentacoes', 'Movimentos', 'mov'], ['contas', 'Contas', 'contas'], ['metas', 'Metas', 'metas']];
   const ANTIGAS = { lancamentos: 'pagar', agenda: 'pagar' };   // endereços da versão anterior
+  const menuDe = t => t === 'pagar' || t === 'receber' ? 'movimentacoes' : t;
 
-  // ---------- Instalar no celular ----------
-  // Android/Chrome avisa que dá para instalar (guardamos o aviso para o nosso botão); no iPhone é pelo Safari, à mão.
-  let pedidoInstalar = null;
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
-  addEventListener('appinstalled', () => { pedidoInstalar = null; aviso('Prumo instalado! Procure o ícone na tela do celular.', 'ok'); });
+  // ---------- Baixar / instalar o aplicativo ----------
+  // Android e computador (Chrome/Edge): o navegador avisa que dá para instalar e o nosso botão abre a instalação na hora, sem passo a passo.
+  // iPhone: a Apple só permite instalar pelo Safari, no botão Compartilhar — mostramos isso com desenho.
+  let pedidoInstalar = null, avisarPronto = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; avisarPronto && avisarPronto(); });
+  addEventListener('appinstalled', () => { pedidoInstalar = null; $$('[data-instalar]').forEach(b => b.remove()); aviso('Prumo instalado! O ícone já está na sua tela inicial.', 'ok'); });
   function instalado() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+  const AP = (() => { const ua = navigator.userAgent; return { iphone: /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    dentroDeApp: /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)|GSA\//i.test(ua), android: /Android/i.test(ua), safari: /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|Chrome/i.test(ua) }; })();
+  const textoBaixar = () => AP.iphone ? 'Adicione à tela do iPhone' : AP.android ? 'Instala em um toque' : 'Instale no computador ou no celular';
   async function instalarApp() {
-    if (pedidoInstalar) { const p = pedidoInstalar; pedidoInstalar = null; p.prompt(); try { await p.userChoice; } catch { } return; }
-    const ua = navigator.userAgent, iphone = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const dentroDeApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)|GSA\//i.test(ua);
-    const passo = (n, t) => `<div class="item"><span class="ic" style="background:var(--ouro-cla);color:var(--ouro-esc);font-weight:800">${n}</span><span class="meio"><b>${t}</b></span></div>`;
+    if (instalado()) return aviso('O Prumo já está instalado neste aparelho.', 'ok');
+    // o navegador pode demorar um instante para liberar a instalação: esperamos até 5 segundos
+    if (!pedidoInstalar && !AP.iphone && !AP.dentroDeApp) {
+      aviso('Preparando a instalação…');
+      await new Promise(ok => { avisarPronto = ok; setTimeout(ok, 5000); }); avisarPronto = null;
+    }
+    if (pedidoInstalar) { const p = pedidoInstalar; pedidoInstalar = null; p.prompt(); try { const r = await p.userChoice; if (r.outcome === 'accepted') aviso('Instalando o Prumo…', 'ok'); } catch { } return; }
+    const passo = (n, t, extra = '') => `<div class="passo-inst"><span class="n">${n}</span><span>${t}</span>${extra}</div>`;
     const link = location.origin + location.pathname;
+    const SHARE = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2F7BF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg>`;
     let corpo;
-    if (dentroDeApp) corpo = `<div class="dica alerta"><span>⚠️</span><span>Você abriu o Prumo <b>dentro de outro aplicativo</b> (WhatsApp, Instagram…). Por aí não dá para instalar.</span></div>
-      <div class="lista">${passo(1, 'Copie o endereço do Prumo no botão abaixo')}${passo(2, iphone ? 'Abra o Safari e cole o endereço' : 'Abra o Google Chrome e cole o endereço')}${passo(3, 'Toque de novo em “Instalar o aplicativo no celular”')}</div>`;
-    else if (iphone) corpo = `<p class="sub">No iPhone a instalação é feita pelo <b>Safari</b>:</p><div class="lista">${passo(1, 'Abra este endereço no Safari (não no Chrome)')}${passo(2, 'Toque no botão Compartilhar ⬆️ (embaixo, no meio)')}${passo(3, 'Role e toque em “Adicionar à Tela de Início”')}${passo(4, 'Toque em “Adicionar”, no canto de cima')}</div>`;
-    else corpo = `<p class="sub">No Android, pelo <b>Google Chrome</b>:</p><div class="lista">${passo(1, 'Toque nos três pontinhos ⋮ no canto de cima')}${passo(2, 'Toque em “Instalar app” ou “Adicionar à tela inicial”')}${passo(3, 'Confirme em “Instalar”')}</div><p class="peq sub">Se a opção não aparecer, atualize o Chrome na Play Store e abra o endereço de novo.</p>`;
-    janela({ titulo: 'Instalar o Prumo no celular', corpo: `${corpo}<div class="acoes"><button class="bt bt-sec" id="copiar-end">${ic('copiar', 18)} Copiar endereço</button></div>`,
+    if (AP.dentroDeApp) corpo = `<div class="dica alerta"><span>⚠️</span><span>Você abriu o Prumo <b>dentro de outro aplicativo</b> (WhatsApp, Instagram…). Esses aplicativos não deixam instalar nada.</span></div>
+      <div class="passos-inst">${passo(1, 'Toque em <b>Copiar endereço</b>, aqui embaixo')}${passo(2, AP.iphone ? 'Abra o <b>Safari</b> e cole o endereço' : 'Abra o <b>Google Chrome</b> e cole o endereço')}${passo(3, 'Toque em <b>Baixar o aplicativo</b>')}</div>`;
+    else if (AP.iphone) corpo = `<p class="sub" style="margin-top:0">No iPhone, a Apple só permite instalar pelo <b>Safari</b>. São 3 toques:</p>
+      <div class="passos-inst">${AP.safari ? '' : passo('!', 'Abra este endereço no <b>Safari</b> (o ícone da bússola azul)')}${passo(1, `Toque em <b>Compartilhar</b> ${SHARE}`, '<small>na barra de baixo do Safari</small>')}${passo(2, 'Role e toque em <b>Adicionar à Tela de Início</b> ➕')}${passo(3, 'Toque em <b>Adicionar</b>, no canto de cima')}</div>
+      <div class="seta-iphone" aria-hidden="true">${SHARE}<span>O botão Compartilhar fica aqui embaixo</span></div>`;
+    else corpo = `<p class="sub" style="margin-top:0">Seu navegador ainda não liberou a instalação automática. Faça assim:</p><div class="passos-inst">${passo(1, 'Abra este endereço no <b>Google Chrome</b>')}${passo(2, 'Toque nos três pontinhos <b>⋮</b>, no canto de cima')}${passo(3, 'Toque em <b>Instalar app</b>')}</div>`;
+    janela({ titulo: 'Baixar o Prumo', corpo: `${corpo}<div class="acoes"><button class="bt bt-sec" id="copiar-end">${ic('copiar', 18)} Copiar endereço</button></div>`,
       aoAbrir: (cx) => { cx.querySelector('#copiar-end').onclick = async () => { try { await navigator.clipboard.writeText(link); aviso('Endereço copiado.', 'ok'); } catch { aviso(link); } }; } });
   }
+  const botaoBaixar = (cls = '') => instalado() ? '' : `<button class="bt-baixar ${cls}" data-instalar type="button"><span class="bb-ic">${ic('baixarApp', 22)}</span><span class="bb-txt"><b>Baixar o aplicativo</b><small>${textoBaixar()}</small></span></button>`;
 
   // Botão "+" só onde faz sentido lançar algo
   const FAB = { pagar: ['Nova despesa', 'fab-despesa', () => Telas.novaDespesa()], receber: ['Nova receita', 'fab-receita', () => Telas.novaReceita()],
-    painel: ['Lançar despesa ou receita', '', () => escolherLancamento()],
     metas: ['Nova meta ou investimento', 'fab-meta', () => $('#n-meta')?.click()],
+    patrimonio: ['Nova dívida ou bem', 'fab-meta', () => Telas.novoPatrimonio()],
     cadastros: ['Novo cadastro', '', () => ($('#n-cat') || $('#n-fav'))?.click()] };
-  function escolherLancamento() {
-    janela({ titulo: 'O que você quer lançar?', corpo: `<div class="escolha-lanc">
-      <button class="cartao-lanc despesa" data-q="d"><span class="ico">${ic('pagar', 26)}</span><b>Despesa</b><small>Conta, compra ou pagamento</small></button>
-      <button class="cartao-lanc receita" data-q="r"><span class="ico">${ic('receber', 26)}</span><b>Receita</b><small>Salário, venda ou recebimento</small></button></div>`,
-      aoAbrir: (c, fechar) => c.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { fechar(); b.dataset.q === 'd' ? Telas.novaDespesa() : Telas.novaReceita(); }) });
-  }
 
   // Foto (ou inicial) do usuário
   const avatarHtml = (p, cls = '') => p?.prefs?.foto ? `<img class="foto ${cls}" src="${esc(p.prefs.foto)}" alt="">` : `<span class="inicial ${cls}">${esc((p?.nome || '?').trim()[0].toUpperCase())}</span>`;
@@ -453,10 +491,10 @@ const App = (() => {
     const pop = document.createElement('div'); pop.className = 'pop-perfil'; pop.setAttribute('role', 'menu');
     pop.style.top = `${r.bottom + 8}px`; pop.style.right = `${Math.max(8, innerWidth - r.right)}px`;
     pop.innerHTML = `<div class="pp-cab"><button class="pp-foto" id="pp-foto" title="Alterar foto" aria-label="Alterar foto do perfil">${avatarHtml(p)}<span class="pp-cam">${ic('camera', 14)}</span></button>
-        <div class="pp-id"><b>${esc(p.nome)}</b><small>${esc(p.email || '')}</small><span class="pp-plano ${p.admin ? 'adm' : ''}">${p.admin ? '🛡️' : '💎'} ${esc(nomePlano(p))}</span></div></div>
+        <div class="pp-id"><b>${esc(p.nome)}</b><small>CPF ${esc(V.fmt.cpf(p.cpf || ''))}</small><span class="pp-plano ${p.admin ? 'adm' : ''}">${p.admin ? '🛡️' : '💎'} ${esc(nomePlano(p))}</span></div></div>
       <div class="pp-acoes"><button role="menuitem" id="pp-trocar">${ic('camera', 18)} ${p.prefs?.foto ? 'Trocar foto' : 'Colocar foto'}</button>
         ${p.prefs?.foto ? `<button role="menuitem" id="pp-tirar">${ic('lixo', 18)} Remover foto</button>` : ''}
-        ${instalado() ? '' : `<button role="menuitem" id="pp-instalar">${ic('celular', 18)} Instalar no celular</button>`}
+        ${instalado() ? '' : `<button role="menuitem" id="pp-instalar">${ic('baixarApp', 18)} Baixar o aplicativo</button>`}
         <a role="menuitem" href="#/perfil" id="pp-perfil">${ic('perfil', 18)} Meus dados e segurança</a>
         <button role="menuitem" class="pp-sair" id="pp-sair">${ic('sair', 18)} Sair</button></div>
       <input type="file" accept="image/*" id="pp-arquivo" hidden>`;
@@ -505,12 +543,13 @@ const App = (() => {
     else if (s.sincronizando) { cor = 'sync'; titulo = 'Enviando alterações…'; det = `${s.pendentes} na fila`; icone = 'nuvem'; }
     else if (s.pendentes) { cor = 'sync'; titulo = 'Alterações na fila'; det = `${s.pendentes} aguardando envio`; icone = 'nuvem'; }
     el.className = 'rodape ' + cor;
-    el.innerHTML = `<span class="rd-ic">${ic(icone, 16)}</span><span class="rd-txt"><b>${titulo}</b><small>${esc(det)}</small></span><span class="rd-ver">v${VERSAO}</span>`;
+    el.title = `${titulo} — ${det}`;
+    el.innerHTML = `<span class="rd-ic">${ic(icone, 17)}<i class="rd-ponto"></i></span><span class="rd-txt"><b>${titulo}</b><small>${esc(det)}</small></span><span class="rd-ver">v${VERSAO}</span>`;
     const t = $('#topo-rede'); if (t) { t.hidden = s.online || !Dados.nuvem; t.title = det; }
   }
   addEventListener('prumo-estado', rodape);
   addEventListener('prumo-sincronizou', e => { rodape(); if (db.perfil) { redesenhar(); aviso(`Conexão de volta: ${e.detail.enviados} alteração(ões) enviada(s) ao banco.`, 'ok'); if (e.detail.erros) aviso(`${e.detail.erros} alteração(ões) feita(s) sem internet não puderam ser salvas.`, 'erro'); } });
-  const VERSAO = '2.1.1';
+  const VERSAO = '2.2.0';
 
   async function abrirApp() {
     raiz().innerHTML = `<div class="carregando"><img src="img/logo.svg" alt=""><span>Carregando suas finanças…</span></div>`;
@@ -521,8 +560,8 @@ const App = (() => {
     estado.privado = !!p.ocultar; document.body.classList.toggle('privado', estado.privado);
     raiz().innerHTML = `<div class="app">
       <nav class="menu" aria-label="Menu principal"><a class="marca" href="#/painel"><img src="img/logo.svg" alt=""><b>prumo<i>.</i></b></a>
-        ${menuVisivel().map(m => m === '-' ? '<div class="sep"></div>' : `<a href="#/${m[0]}" data-tela="${m[0]}">${ic(m[2])}<span>${m[1]}</span></a>`).join('')}
-        <div class="rodape" id="rodape-status"></div></nav>
+        ${menuVisivel().map(m => m[0] === '#' ? `<div class="menu-grupo">${m[1]}</div>` : `<a href="#/${m[0]}" data-tela="${m[0]}">${ic(m[2])}<span>${m[1]}</span></a>`).join('')}
+        <div class="rodape" id="rodape-status"></div><div class="menu-dono">© ${new Date().getFullYear()} Vixsul Empreendimentos</div></nav>
       <div class="principal"><header class="topo"><a class="marca" href="#/painel"><img src="img/logo.svg" alt="Prumo"><b>prumo</b></a><h1 id="titulo"></h1>
         <span class="topo-rede" id="topo-rede" hidden>${ic('semrede', 16)} <span>Sem internet</span></span>
         <button class="bt bt-icone" id="b-olho" title="Esconder/mostrar valores" aria-label="Esconder ou mostrar valores">${ic(estado.privado ? 'olhoF' : 'olho')}</button>
@@ -534,13 +573,14 @@ const App = (() => {
     $('#b-perfil').onclick = menuPerfil;
     $('#b-olho').onclick = () => { estado.privado = !estado.privado; document.body.classList.toggle('privado', estado.privado); $('#b-olho').innerHTML = ic(estado.privado ? 'olhoF' : 'olho'); };
     $('#fab').onclick = () => FAB[estado.tela]?.[2]();
-    $('#b-mais').onclick = () => janela({ titulo: 'Mais opções', corpo: `<div class="lista">${menuVisivel().filter(m => m !== '-' && !NAV_BAIXO.some(n => n[0] === m[0])).map(m => `<a class="item clicavel" href="#/${m[0]}" style="text-decoration:none;color:inherit"><span class="ic" style="background:var(--petroleo-cla);color:var(--petroleo)">${ic(m[2])}</span><span class="meio"><b>${m[1]}</b></span></a>`).join('')}</div>`,
+    $('#b-mais').onclick = () => janela({ titulo: 'Mais opções', corpo: `<div class="lista">${menuVisivel().filter(m => !NAV_BAIXO.some(n => n[0] === m[0])).filter((m, i, a) => m[0] !== '#' || (a[i + 1] && a[i + 1][0] !== '#')).map(m => m[0] === '#' ? `<div class="mais-grupo">${m[1]}</div>` : `<a class="item clicavel" href="#/${m[0]}" style="text-decoration:none;color:inherit"><span class="ic" style="background:var(--petroleo-cla);color:var(--petroleo)">${ic(m[2])}</span><span class="meio"><b>${m[1]}</b></span></a>`).join('')}</div>`,
       aoAbrir: (c, fechar) => c.querySelectorAll('a[href^="#/"]').forEach(a => a.addEventListener('click', fechar)) });
     rodape();
     iniciarInatividade();
+    try { await Telas.estenderRecorrencias(); } catch (e) { console.warn(e); }   // contas mensais sem fim: mantém os próximos 12 meses lançados
     rota();
     const ate = db.perfil.acesso_ate;   // aviso de renovação perto do vencimento
-    if (ate && UI.somaDias(UI.hoje(), 15) >= ate) setTimeout(() => aviso(`Seu acesso vence em ${UI.dataBR(ate)}. Renove em Perfil e segurança → Meu plano.`), 1500);
+    if (ate && UI.somaDias(UI.hoje(), 15) >= ate) setTimeout(() => aviso(`Seu acesso vence em ${UI.dataBR(ate)}. Toque na sua foto → Meus dados e segurança → Meu plano.`), 1500);
   }
 
   function aplicarTema(t) {
@@ -553,15 +593,16 @@ const App = (() => {
     if (!db.perfil) return;
     let t = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'painel';
     if (ANTIGAS[t]) { location.replace('#/' + ANTIGAS[t]); return; }
-    const fn = Telas[t] && MENU.some(m => m[0] === t) && (t !== 'admin' || db.perfil.admin) ? t : 'painel';
-    estado.tela = fn;
+    if (t === 'movimentacoes') { location.replace('#/' + (estado.mov || 'pagar')); return; }
+    const fn = Telas[t] && TELAS_OK.includes(t) && (t !== 'admin' || db.perfil.admin) ? t : 'painel';
+    estado.tela = fn; if (fn === 'pagar' || fn === 'receber') estado.mov = fn;
     const fab = $('#fab'), cfg = FAB[fn];
     fab.hidden = !cfg; if (cfg) { fab.className = 'fab ' + cfg[1]; fab.title = cfg[0]; fab.setAttribute('aria-label', cfg[0]); }
     $('.pop-perfil')?.remove();
-    document.querySelectorAll('[data-tela]').forEach(a => a.classList.toggle('ativo', a.dataset.tela === fn));
-    const item = MENU.find(m => m[0] === fn);
-    $('#titulo').textContent = fn === 'painel' ? `Olá, ${db.perfil.nome.split(' ')[0]}` : item[1];
-    document.title = `${item[1]} · Prumo`;
+    document.querySelectorAll('[data-tela]').forEach(a => a.classList.toggle('ativo', a.dataset.tela === menuDe(fn)));
+    const nome = TITULOS[fn] || MENU.find(m => m[0] === fn)?.[1] || 'Prumo';
+    $('#titulo').textContent = fn === 'painel' ? `Olá, ${db.perfil.nome.split(' ')[0]}` : nome;
+    document.title = `${nome} · Prumo`;
     redesenhar();
     window.scrollTo(0, 0);
   }

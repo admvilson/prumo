@@ -1,0 +1,26 @@
+PRUMO — LICENÇA PROPRIETÁRIA (TODOS OS DIREITOS RESERVADOS)
+
+Copyright © 2026 Vixsul Empreendimentos LTDA
+CNPJ 64.518.375/0001-20
+Rua Markimann Carvalho de Oliveira, 12, Anedilha de Carvalho, Itarantim/BA, CEP 45780-000
+Contato: administracao@vixsulempreendimentos.com.br
+
+1. O software "Prumo" é composto por: código-fonte, código-objeto, telas, textos, marca, logotipo,
+   identidade visual, estrutura e scripts do banco de dados, documentação e todas as versões e
+   obras derivadas. Ele é criação e propriedade intelectual exclusiva da Vixsul Empreendimentos
+   LTDA. O Prumo é protegido pela Lei 9.609/1998 (Software), pela Lei 9.610/1998 (Direitos
+   Autorais), pela Lei 9.279/1996 (Propriedade Industrial) e pelos tratados internacionais.
+
+2. Este repositório pode estar visível na internet apenas para hospedar o aplicativo. Isso NÃO
+   concede nenhuma licença, nem a qualquer pessoa o direito de copiar, baixar para reutilizar,
+   modificar, adaptar, traduzir, distribuir, publicar, sublicenciar, vender, alugar ou explorar
+   comercialmente qualquer parte do software. Também é proibido fazer engenharia reversa ou
+   criar obras derivadas sem autorização prévia e por escrito da Vixsul Empreendimentos LTDA.
+   O fato de estar visível não torna o software público, livre nem de código aberto.
+
+3. O uso do aplicativo pelos clientes é regido pelos Termos de Uso, Licença e Política de
+   Privacidade exibidos no próprio aplicativo.
+
+4. A violação destes direitos sujeita o infrator às sanções civis e criminais cabíveis. Entre
+   elas, o art. 12 da Lei 9.609/1998 e o art. 184 do Código Penal, sem prejuízo de indenização
+   por perdas e danos.

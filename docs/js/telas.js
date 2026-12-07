@@ -1,3 +1,4 @@
+/*! Prumo — © 2026 Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20). Todos os direitos reservados. Software proprietário: proibida a cópia, modificação ou distribuição sem autorização escrita. */
 /* Prumo — telas do aplicativo */
 'use strict';
 const Telas = (() => {
@@ -10,11 +11,38 @@ const Telas = (() => {
   const seletorCor = (atual) => `<div class="campo"><span>Cor</span><div class="cores">${PALETA.map(c => `<button type="button" data-cor="${c}" class="${c === atual ? 'ativo' : ''}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}</div><input type="hidden" name="cor" value="${esc(atual || PALETA[0])}"></div>`;
   const ligarCores = f => f.querySelectorAll('[data-cor]').forEach(b => b.addEventListener('click', () => { f.querySelectorAll('[data-cor]').forEach(x => x.classList.remove('ativo')); b.classList.add('ativo'); f.cor.value = b.dataset.cor; }));
   const fimMes = ym => UI.iso(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0));
-  const navMes = () => `<div class="mes-nav"><button class="bt bt-icone" data-mes="-1" aria-label="Mês anterior">${ic('esq')}</button><span>${UI.nomeMes(E.mes)}</span><button class="bt bt-icone" data-mes="1" aria-label="Próximo mês">${ic('dir')}</button></div>`;
-  const ligarMes = c => $$('[data-mes]', c).forEach(b => b.addEventListener('click', () => { E.mes = UI.somaMes(E.mes + '-01', +b.dataset.mes).slice(0, 7); A.redesenhar(); }));
+  // Mês de referência: setas para ir de um em um, ou toque no nome para escolher direto o mês e o ano
+  const navMes = () => `<div class="mes-nav"><button class="bt bt-icone" data-mes="-1" aria-label="Mês anterior">${ic('esq')}</button><button type="button" class="mes-atual" data-escolher-mes aria-haspopup="dialog" title="Escolher mês e ano">${ic('cal', 16)}<span>${UI.nomeMes(E.mes)}</span></button><button class="bt bt-icone" data-mes="1" aria-label="Próximo mês">${ic('dir')}</button></div>`;
+  const ligarMes = c => {
+    $$('[data-mes]', c).forEach(b => b.addEventListener('click', () => { E.mes = UI.somaMes(E.mes + '-01', +b.dataset.mes).slice(0, 7); A.redesenhar(); }));
+    $$('[data-escolher-mes]', c).forEach(b => b.addEventListener('click', () => escolherMes(b)));
+  };
+  function escolherMes(ancora) {
+    const ant = $('.pop-mes'); if (ant) { ant.remove(); return; }
+    let ano = +E.mes.slice(0, 4);
+    const pop = document.createElement('div'); pop.className = 'pop-mes'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Escolher mês e ano');
+    const r = ancora.getBoundingClientRect();
+    pop.style.top = `${r.bottom + scrollY + 8}px`; pop.style.left = `${Math.max(8, Math.min(r.left + scrollX, innerWidth - 300))}px`;
+    const hojeYm = UI.hoje().slice(0, 7);
+    const desenhar = () => {
+      pop.innerHTML = `<div class="pm-ano"><button type="button" data-ano="-1" aria-label="Ano anterior">${ic('esq', 18)}</button><b>${ano}</b><button type="button" data-ano="1" aria-label="Próximo ano">${ic('dir', 18)}</button></div>
+        <div class="pm-meses">${UI.MES_CURTO.map((m, i) => { const ym = `${ano}-${String(i + 1).padStart(2, '0')}`; return `<button type="button" data-ym="${ym}" class="${ym === E.mes ? 'ativo' : ''} ${ym === hojeYm ? 'hoje' : ''}">${m}</button>`; }).join('')}</div>
+        <button type="button" class="pm-hoje" data-ym="${hojeYm}">Ir para o mês atual</button>`;
+      pop.querySelectorAll('[data-ano]').forEach(b => b.onclick = () => { ano += +b.dataset.ano; desenhar(); });
+      pop.querySelectorAll('[data-ym]').forEach(b => b.onclick = () => { E.mes = b.dataset.ym; fechar(); A.redesenhar(); });
+    };
+    const fechar = () => { pop.remove(); removeEventListener('pointerdown', fora, true); removeEventListener('keydown', esc1, true); };
+    const fora = e => { if (!pop.contains(e.target) && !ancora.contains(e.target)) fechar(); };
+    const esc1 = e => { if (e.key === 'Escape') fechar(); };
+    desenhar(); document.body.appendChild(pop);
+    setTimeout(() => { addEventListener('pointerdown', fora, true); addEventListener('keydown', esc1, true); }, 0);
+  }
   const vazio = (t, s = '') => `<div class="vazio"><b>${t}</b>${s}</div>`;
   const tratar = async (fn, ok) => { try { await fn(); ok && aviso(ok, 'ok'); A.redesenhar(); return true; } catch (e) { aviso(e.message || String(e), 'erro'); return false; } };
-  const opcoesCategorias = (tipo, atual) => [['', 'Sem categoria'], ...db.categorias.filter(c => c.tipo === tipo && (c.ativa || c.id === atual)).sort((a, b) => a.nome.localeCompare(b.nome)).map(c => [c.id, `${c.icone || ''} ${c.nome}`])];
+  // Lista de categorias: obrigatória nos lançamentos (sem categoria, os relatórios e orçamentos ficam incompletos)
+  const opcoesCategorias = (tipo, atual, rotuloVazio = 'Selecione a categoria…') => [['', rotuloVazio], ...db.categorias.filter(c => c.tipo === tipo && (c.ativa || c.id === atual)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(c => [c.id, `${c.icone || ''} ${c.nome}`])];
+  const ordenar = (lista, k = 'nome') => lista.slice().sort((a, b) => String(a[k] || '').localeCompare(String(b[k] || ''), 'pt-BR'));
+  const NAT = { fixo: '📌 Fixo', variavel: '〰️ Variável' };
 
   // ====================================================== PAINEL
   function painel(c) {
@@ -45,10 +73,10 @@ const Telas = (() => {
       <div class="grade g-3" style="margin-top:16px">
         <div class="painel vivo entra" style="--i:4"><h3>🏅 Saúde financeira <small>nota de 0 a 100</small></h3>${medidor(nota)}
           <div class="criterios">${nota.itens.map(([t, p, m]) => `<div><span class="sub">${t}</span><span class="${p >= m * .7 ? 'pos' : p >= m * .4 ? '' : 'neg'}">${Math.round(p)}/${m}</span></div>`).join('')}</div></div>
-        <div class="painel vivo entra" style="--i:5"><h3>🧱 Custos fixos × variáveis <a class="bt bt-link peq" href="#/relatorios?fixvar" data-aba-rel="fixvar">detalhar</a></h3>
+        <div class="painel vivo entra" style="--i:5"><h3>⚖️ Custos fixos × variáveis <a class="bt bt-link peq" href="#/relatorios?fixvar" data-aba-rel="fixvar">detalhar</a></h3>
           ${fx.total ? `<div class="fixvar" role="img" aria-label="Fixos ${UI.pct(fx.fixo / fx.total)}, variáveis ${UI.pct(fx.variavel / fx.total)}"><i style="width:${fx.fixo / fx.total * 100}%;background:var(--petroleo)"></i><i style="width:${fx.variavel / fx.total * 100}%;background:var(--ouro)"></i></div>
-          <div class="grade g-2" style="margin:14px 0 8px;gap:10px"><div><div class="peq sub"><i class="ponto" style="background:var(--petroleo)"></i> Fixos</div><b class="num" style="font-size:19px">${moeda(fx.fixo)}</b><div class="peq sub">${UI.pct(fx.fixo / fx.total)} das despesas${r.receitas ? ` · ${UI.pct(fx.fixo / r.receitas)} da renda` : ''}</div></div>
-            <div><div class="peq sub"><i class="ponto" style="background:var(--ouro)"></i> Variáveis</div><b class="num" style="font-size:19px">${moeda(fx.variavel)}</b><div class="peq sub">${UI.pct(fx.variavel / fx.total)} das despesas</div></div></div>
+          <div class="grade g-2" style="margin:14px 0 8px;gap:10px"><div><div class="peq sub"><i class="ponto" style="background:var(--petroleo)"></i> Fixos</div><b class="num val-medio">${moeda(fx.fixo)}</b><div class="peq sub">${UI.pct(fx.fixo / fx.total)} das despesas${r.receitas ? ` · ${UI.pct(fx.fixo / r.receitas)} da renda` : ''}</div></div>
+            <div><div class="peq sub"><i class="ponto" style="background:var(--ouro)"></i> Variáveis</div><b class="num val-medio">${moeda(fx.variavel)}</b><div class="peq sub">${UI.pct(fx.variavel / fx.total)} das despesas</div></div></div>
           <p class="peq" style="margin:0">${r.receitas && fx.fixo / r.receitas > .6 ? '⚠️ Os custos fixos passam de 60% da renda: sobra pouca margem para imprevistos.' : '💡 Os variáveis são onde dá para economizar mais rápido. Os maiores: ' + fx.topVar.slice(0, 3).map(x => esc(x.nome)).join(', ') + '.'}</p>` : vazio('Sem despesas neste mês.')}</div>
         <div class="painel vivo entra" style="--i:6"><h3>🏆 Conquistas <small>${conquistas().filter(x => x.ok).length} de ${conquistas().length}</small></h3>
           <div class="conquistas">${conquistas().map(x => `<div class="selo ${x.ok ? 'ganho' : ''}" title="${esc(x.dica)}"><span class="em">${x.e}</span>${esc(x.t)}</div>`).join('')}</div></div>
@@ -65,7 +93,8 @@ const Telas = (() => {
           ${orc.length ? orc.slice(0, 6).map(barraOrc).join('') : vazio('Nenhum orçamento definido.', '<br><a href="#/orcamentos">Defina limites por categoria</a>')}</div>
         <div class="painel"><h3>${ic('ideia', 18)} Dicas para você</h3>${dicas(ym, r, saldoHoje, previsto)}</div>
       </div>
-      <div class="grade g-2" style="margin-top:16px">
+      <div class="grade g-3" style="margin-top:16px">
+        ${rotinaMes(ym, r)}
         <div class="painel"><h3>Cartões de crédito <a class="bt bt-link peq" href="#/contas">detalhes</a></h3>${db.cartoes.filter(k => k.ativo).map(k => {
           const f = A.faturaAtual(k), usado = A.limiteUsado(k);
           return `<div class="item"><span class="ic" style="background:${esc(k.cor)};color:#fff">${ic('cartao', 18)}</span><span class="meio"><b>${esc(k.nome)}</b><small>Fatura vence ${UI.dataBR(f.vencimento)} · fecha ${UI.dataBR(f.fechamento)}</small>
@@ -81,6 +110,27 @@ const Telas = (() => {
   }
 
   const moedaAnim = v => `<span class="valor-sens" data-contar="${Number(v) || 0}">${esc(moedaTxt(0))}</span>`;
+
+  // ---------- Rotina do mês: o "fechamento" que todo bom gestor faz, conferido sozinho ----------
+  function rotinaMes(ym, r) {
+    const h = UI.hoje(), mesAtual = ym === h.slice(0, 7);
+    const atrasadas = A.pendencias().filter(p => p.data < h && p.tipo === 'despesa').length;
+    const guardou = A.soma(db.aportes.filter(a => a.valor > 0 && a.data.slice(0, 7) === ym)) + A.soma(r.desp.filter(l => A.porId('categorias', l.categoria_id)?.grupo === 'futuro'));
+    const semCat = r.rec.concat(r.desp).filter(l => !l.categoria_id).length;
+    const estouro = db.orcamentos.filter(o => A.gastoCategoria(ym, o.categoria_id) > o.valor).length;
+    const itens = [
+      ['Lançar as receitas do mês', r.receitas > 0, '#/receber'],
+      ['Lançar as despesas do mês', r.despesas > 0, '#/pagar'],
+      ['Ficar sem contas atrasadas', !atrasadas, '#/pagar'],
+      ['Definir limites (orçamentos)', db.orcamentos.length > 0 && !estouro, '#/orcamentos'],
+      ['Guardar dinheiro numa meta', guardou > 0, '#/metas'],
+      ['Tudo com categoria', !semCat && (r.rec.length + r.desp.length) > 0, '#/pagar'],
+    ];
+    const ok = itens.filter(x => x[1]).length;
+    return `<div class="painel"><h3>✅ Rotina do mês <small>${ok} de ${itens.length}${mesAtual ? '' : ' · ' + UI.MES_CURTO[+ym.slice(5) - 1]}</small></h3>
+      <div class="barra" style="margin:-4px 0 12px"><i style="width:${ok / itens.length * 100}%;background:var(--verde-graf)"></i></div>
+      <div class="rotina">${itens.map(([t, feito, link]) => `<a href="${link}" class="${feito ? 'feito' : ''}"><span class="rt-ck">${feito ? ic('check', 13) : ''}</span>${t}</a>`).join('')}</div></div>`;
+  }
 
   // ---------- Custos fixos × variáveis ----------
   function fixVar(ym) {
@@ -146,7 +196,7 @@ const Telas = (() => {
       { e: '💳', t: 'Fatura em dia', dica: 'Pague uma fatura pelo Prumo.', ok: db.lancamentos.some(l => l.tipo === 'fatura') },
       { e: '🧾', t: 'Nada atrasado', dica: 'Fique sem contas atrasadas, com 5 pagas.', ok: !A.pendencias().some(p => p.data < h) && db.lancamentos.filter(l => l.pago && !l.cartao_id).length >= 5 },
       { e: '📥', t: 'Importador', dica: 'Importe um extrato do banco.', ok: db.lancamentos.some(l => l.fitid) },
-      { e: '🧱', t: 'Fixos sob controle', dica: 'Mantenha os fixos abaixo de 50% da renda no mês.', ok: (() => { const r = A.resumoMes(h.slice(0, 7)); return r.receitas > 0 && fixVar(h.slice(0, 7)).fixo / r.receitas < .5; })() },
+      { e: '📌', t: 'Fixos sob controle', dica: 'Mantenha os fixos abaixo de 50% da renda no mês.', ok: (() => { const r = A.resumoMes(h.slice(0, 7)); return r.receitas > 0 && fixVar(h.slice(0, 7)).fixo / r.receitas < .5; })() },
     ];
   }
   function novasConquistas() {
@@ -179,6 +229,9 @@ const Telas = (() => {
       const mesesRes = reserva / mediaDesp;
       d.push([mesesRes >= 6 ? '' : 'alerta', mesesRes >= 6 ? `Sua reserva cobre <b>${mesesRes.toFixed(1).replace('.', ',')} meses</b> de despesas. Excelente!` : `Sua reserva de emergência cobre <b>${mesesRes.toFixed(1).replace('.', ',')} meses</b> de despesas. O recomendado são 6 meses (${moeda(mediaDesp * 6)}).`]);
     }
+    const dv = resumoDividas();
+    if (dv.parcelas && dv.renda) { const p = dv.parcelas / dv.renda; if (p > .3) d.push(['perigo', `As parcelas de dívidas comprometem <b>${UI.pct(p)}</b> da sua renda. O limite saudável é 30%. Veja “Dívidas e patrimônio”.`]); }
+    if (dv.caras.length) d.push(['alerta', `A dívida <b>${esc(dv.caras[0].nome)}</b> cobra ${pctTxt(dv.caras[0].taxa)} ao mês. Trocar por um crédito mais barato ou quitá-la primeiro economiza muito.`]);
     if (!d.length) d.push(['', 'Cadastre suas contas e lançamentos para receber dicas personalizadas.']);
     return d.slice(0, 5).map(([t, x]) => `<div class="dica ${t}"><span>${t === 'perigo' ? '⛔' : t === 'alerta' ? '⚠️' : '✅'}</span><span>${x}</span></div>`).join('');
   }
@@ -239,8 +292,14 @@ const Telas = (() => {
     const faltaV = A.soma(doMes.filter(l => !l.pago && !l.cartao_id)), atrasV = A.soma(atrasadas);
     const secao = (titulo, itens, extra = '', cls = '') => itens.length ? `<div class="painel secao-fluxo ${cls}" style="margin-bottom:14px"><h3>${titulo} <small>${itens.length} · ${moeda(A.soma(itens))}</small></h3><div class="lista">${extra}${itens.map(itemLanc).join('')}</div></div>` : '';
 
-    c.innerHTML = `<div class="barra-ferr">${navMes()}
-        <div class="alternar"><button data-m="lista" class="${modoFluxo[chave] === 'lista' ? 'ativo' : ''}">Lista</button><button data-m="cal" class="${modoFluxo[chave] === 'cal' ? 'ativo' : ''}">Calendário</button></div></div>
+    const aberto = t => A.soma(A.doMes(ym, l => l.tipo === t && !l.pago && !l.cartao_id));
+    const cal = modoFluxo[chave] === 'cal';
+    c.innerHTML = `<div class="barra-mov">
+        <nav class="seg-mov" aria-label="Contas a pagar ou a receber">
+          <a href="#/pagar" class="sm-pagar ${desp ? 'ativo' : ''}" ${desp ? 'aria-current="page"' : ''}><span class="sm-ic">${ic('pagar', 20)}</span><span class="sm-txt"><b>Contas a pagar</b><small>${moeda(aberto('despesa'))} em aberto</small></span></a>
+          <a href="#/receber" class="sm-receber ${desp ? '' : 'ativo'}" ${desp ? '' : 'aria-current="page"'}><span class="sm-ic">${ic('receber', 20)}</span><span class="sm-txt"><b>Contas a receber</b><small>${moeda(aberto('receita'))} a receber</small></span></a></nav>
+        <div class="barra-dir">${navMes()}
+          <div class="alternar alt-vis" data-pos="${cal ? 1 : 0}" role="group" aria-label="Forma de ver"><button data-m="lista" class="${cal ? '' : 'ativo'}" aria-pressed="${!cal}">${ic('lista', 16)} Lista</button><button data-m="cal" class="${cal ? 'ativo' : ''}" aria-pressed="${cal}">${ic('cal', 16)} Calendário</button></div></div></div>
       <div class="grade g-4" style="margin-bottom:14px">
         <div class="painel indicador topo-${T.cls}"><div class="rot">${desp ? 'Despesas' : 'Receitas'} do mês</div><div class="val num ${desp ? 'neg' : 'pos'}">${moeda(total)}</div><div class="det">${doMes.length} lançamento(s)</div></div>
         <div class="painel indicador"><div class="rot">✅ ${T.pago}</div><div class="val num">${moeda(pagoV)}</div>${desp && noCartao ? `<div class="det">+ ${moeda(noCartao)} no cartão</div>` : ''}</div>
@@ -249,8 +308,8 @@ const Telas = (() => {
       <div class="barra-ferr filtros">
         <input class="entrada" type="search" id="f-busca" placeholder="Buscar descrição, categoria, valor…" value="${esc(F.busca)}" maxlength="60" aria-label="Buscar">
         <select class="entrada" id="f-status" aria-label="Situação">${[['', 'Todas'], ['pendente', 'Pendentes'], ['pago', T.pagos], ['atrasado', 'Atrasadas']].map(([v, t]) => `<option value="${v}" ${F.status === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <select class="entrada" id="f-cat" aria-label="Categoria"><option value="">Todas as categorias</option><option value="-" ${F.categoria === '-' ? 'selected' : ''}>Sem categoria</option>${db.categorias.filter(k => k.tipo === tipo).sort((a, b) => a.nome.localeCompare(b.nome)).map(k => `<option value="${k.id}" ${F.categoria === k.id ? 'selected' : ''}>${esc(k.icone || '')} ${esc(k.nome)}</option>`).join('')}</select>
-        <select class="entrada" id="f-origem" aria-label="Conta ou cartão"><option value="">${desp ? 'Todas as contas e cartões' : 'Todas as contas'}</option>${db.contas.map(k => `<option value="${k.id}" ${F.origem === k.id ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}${desp ? db.cartoes.map(k => `<option value="${k.id}" ${F.origem === k.id ? 'selected' : ''}>💳 ${esc(k.nome)}</option>`).join('') : ''}</select>
+        <select class="entrada" id="f-cat" aria-label="Categoria"><option value="">Todas as categorias</option><option value="-" ${F.categoria === '-' ? 'selected' : ''}>Sem categoria</option>${ordenar(db.categorias.filter(k => k.tipo === tipo)).map(k => `<option value="${k.id}" ${F.categoria === k.id ? 'selected' : ''}>${esc(k.icone || '')} ${esc(k.nome)}</option>`).join('')}</select>
+        <select class="entrada" id="f-origem" aria-label="Conta ou cartão"><option value="">${desp ? 'Todas as contas e cartões' : 'Todas as contas'}</option>${ordenar(db.contas).map(k => `<option value="${k.id}" ${F.origem === k.id ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}${desp ? db.cartoes.map(k => `<option value="${k.id}" ${F.origem === k.id ? 'selected' : ''}>💳 ${esc(k.nome)}</option>`).join('') : ''}</select>
         ${desp ? `<select class="entrada" id="f-nat" aria-label="Custo fixo ou variável">${[['', 'Fixos e variáveis'], ['fixo', 'Só custos fixos'], ['variavel', 'Só custos variáveis']].map(([v, t]) => `<option value="${v}" ${F.natureza === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
       </div>
       <div id="fl"></div>`;
@@ -261,7 +320,7 @@ const Telas = (() => {
         + (aVencer.length || fat ? `<div class="painel secao-fluxo" style="margin-bottom:14px"><h3>📅 A vencer <small>${aVencer.length + faturas.length} · ${moeda(A.soma(aVencer) + A.soma(faturas))}</small></h3><div class="lista">${fat}${aVencer.map(itemLanc).join('')}</div></div>` : '')
         + secao(desp ? '💳 Compras no cartão (entram na fatura)' : '', cartao)
         + secao(`✅ ${T.pagos}`, feitas))
-        || `<div class="painel">${vazio(T.vazio, `<br>Toque em “${T.novo}” para começar.`)}</div>`;
+        || `<div class="painel">${vazio(T.vazio, '<br>Toque no botão redondo <b>+</b> para lançar.')}</div>`;
       ligarPendencias(fl);
     } else {
       const [a, m] = ym.split('-').map(Number), off = new Date(a, m - 1, 1).getDay();
@@ -284,6 +343,26 @@ const Telas = (() => {
     let t; $('#f-busca', c).addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { F.busca = e.target.value; A.redesenhar(); const i = $('#f-busca'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); });
     [['#f-origem', 'origem'], ['#f-cat', 'categoria'], ['#f-nat', 'natureza'], ['#f-status', 'status']].forEach(([s, k]) => { const el = $(s, c); if (el) el.addEventListener('change', e => { F[k] = e.target.value; A.redesenhar(); }); });
   }
+  // Contas mensais sem fim: mantém sempre 12 meses lançados à frente (roda ao abrir o aplicativo)
+  const MESES_FRENTE = 12;
+  async function estenderRecorrencias() {
+    const grupos = {};
+    db.lancamentos.filter(l => l.recorrente && l.grupo).forEach(l => (grupos[l.grupo] ||= []).push(l));
+    const limite = UI.somaMes(UI.hoje(), MESES_FRENTE - 1).slice(0, 7), novos = [];
+    for (const lista of Object.values(grupos)) {
+      lista.sort((a, b) => a.data.localeCompare(b.data));
+      const primeiro = lista[0], ultimo = lista[lista.length - 1], dia = +primeiro.data.slice(8);
+      const cartao = ultimo.cartao_id ? A.porId('cartoes', ultimo.cartao_id) : null;
+      let k = 1, data = UI.somaMes(ultimo.data, 1, dia);
+      while (data.slice(0, 7) <= limite && k <= MESES_FRENTE) {
+        const { id, criado_em, atualizado_em, fitid, user_id, ...base } = ultimo;
+        novos.push({ ...base, data, pago: false, data_pagamento: null, fatura: cartao ? A.calcFatura(cartao, data) : null });
+        k++; data = UI.somaMes(ultimo.data, k, dia);
+      }
+    }
+    if (novos.length) await Dados.inserir('lancamentos', novos);
+  }
+
   const novaDespesa = (padrao = {}) => formLancamento(null, { tipo: 'despesa', ...padrao });
   const novaReceita = (padrao = {}) => formLancamento(null, { tipo: 'receita', ...padrao });
 
@@ -297,7 +376,7 @@ const Telas = (() => {
     return `<div class="item clicavel" data-lanc="${l.id}">
       ${podeMarcar ? `<button class="marcar ${l.pago ? 'feito' : ''}" data-alterna="${l.id}" title="${l.pago ? 'Marcar como pendente' : 'Marcar como pago'}" aria-label="${l.pago ? 'Pago. Marcar como pendente' : 'Pendente. Marcar como pago'}">${ic('check', 14)}</button>` : '<span style="width:26px"></span>'}
       <span class="ic" style="background:${esc(fundo)}">${esc(ico)}</span>
-      <span class="meio"><b>${esc(l.descricao)}</b><small>${l.tipo === 'transferencia' ? 'Transferência' : l.tipo === 'fatura' ? 'Pagamento de fatura' : esc(A.nomeCat(l.categoria_id))} · ${esc(A.origem(l))}${l.cartao_id && l.tipo === 'despesa' ? ' · fatura ' + UI.dataBR(l.fatura).slice(3) : ''}${(l.tags || []).length ? ' · #' + l.tags.map(esc).join(' #') : ''}</small></span>
+      <span class="meio"><b>${esc(l.descricao)}</b><small>${l.tipo === 'transferencia' ? 'Transferência' : l.tipo === 'fatura' ? 'Pagamento de fatura' : esc(A.nomeCat(l.categoria_id))} · ${esc(A.origem(l))}${l.cartao_id && l.tipo === 'despesa' ? ' · fatura ' + UI.dataBR(l.fatura).slice(3) : ''}${l.recorrente ? ' · 🔁 todo mês' : ''}${(l.tags || []).length ? ' · #' + l.tags.map(esc).join(' #') : ''}</small></span>
       <span class="dir"><b class="num ${cor}">${sinal} ${moeda(l.valor)}</b>${atras ? '<span class="etiqueta coral">atrasado</span>' : !l.pago && !l.cartao_id ? '<span class="etiqueta">pendente</span>' : ''}</span></div>`;
   }
   function ligarItensLanc(c) {
@@ -329,8 +408,9 @@ const Telas = (() => {
     const descricoes = [...new Set(db.lancamentos.filter(x => x.tipo === tipo).map(x => x.descricao.replace(/ \(\d+\/\d+\)$/, '')))].slice(-300);
     const SUG = desp ? ['Aluguel', 'Condomínio', 'Energia elétrica', 'Água', 'Internet', 'Celular', 'Supermercado', 'Feira', 'Farmácia', 'Combustível', 'Plano de saúde', 'Escola', 'Faculdade', 'Restaurante', 'Streaming', 'IPTU', 'IPVA', 'Seguro do carro', 'Academia', 'Cartão de crédito', 'Empréstimo', 'Financiamento']
       : ['Salário', '13º salário', 'Férias', 'Adiantamento', 'Comissão', 'Freelance', 'Venda', 'Aluguel recebido', 'Rendimentos', 'Reembolso', 'Pensão', 'Restituição do IR', 'PIX recebido', 'Bônus', 'Pró-labore'];
-    const contasOp = db.contas.filter(k => k.ativa || k.id === l.conta_id);
-    const opF = [...contasOp.map(k => ['c:' + k.id, k.nome]), ...(desp ? db.cartoes.filter(k => k.ativo || k.id === l.cartao_id).map(k => ['k:' + k.id, '💳 ' + k.nome]) : [])];
+    const contasOp = ordenar(db.contas.filter(k => k.ativa || k.id === l.conta_id));
+    const opF = [...contasOp.map(k => ['c:' + k.id, '🏦 ' + k.nome]), ...(desp ? ordenar(db.cartoes.filter(k => k.ativo || k.id === l.cartao_id)).map(k => ['k:' + k.id, '💳 ' + k.nome]) : [])];
+    const serie = l.grupo ? db.lancamentos.filter(x => x.grupo === l.grupo) : [];
     const tagsUsadas = [...new Set(db.lancamentos.flatMap(x => x.tags || []))];
     const corpo = `<form id="f-lanc" novalidate>
       <div class="lanc-cab ${desp ? 'despesa' : 'receita'}"><span class="ico">${ic(desp ? 'pagar' : 'receber', 22)}</span><div><b>${desp ? 'Saída de dinheiro' : 'Entrada de dinheiro'}</b><small>${desp ? 'Conta, compra, boleto ou pagamento' : 'Salário, venda, PIX recebido ou rendimento'}</small></div></div>
@@ -338,12 +418,15 @@ const Telas = (() => {
       ${campo({ nome: 'data', rotulo: desp ? 'Data / vencimento' : 'Data / previsão', tipo: 'date', obrig: true, valor: l.data })}</div>
       ${campo({ nome: 'descricao', rotulo: 'Descrição', obrig: true, max: 120, valor: novo ? (l.descricao || '') : l.descricao, attrs: `list="l-desc" autocomplete="off" placeholder="${desp ? 'Ex.: Supermercado' : 'Ex.: Salário'}"` })}${UI.sugestoes('l-desc', [...descricoes.reverse(), ...SUG])}
       <div class="grade-2">${campo({ nome: 'forma', rotulo: desp ? 'Pago com' : 'Entra na conta', tipo: 'select', obrig: true, valor: opF.some(o => o[0] === formaAtual) ? formaAtual : opF[0]?.[0], opcoes: opF.length ? opF : [['', 'Cadastre uma conta primeiro']] })}
-        <div>${campo({ nome: 'categoria_id', rotulo: 'Categoria', tipo: 'select', valor: l.categoria_id ?? '', opcoes: opcoesCategorias(tipo, l.categoria_id) })}<div class="nat-info" id="nat-info"></div></div></div>
+        <div>${campo({ nome: 'categoria_id', rotulo: 'Categoria', tipo: 'select', obrig: true, valor: l.categoria_id ?? '', opcoes: opcoesCategorias(tipo, l.categoria_id) })}<div class="nat-info" id="nat-info"></div></div></div>
       <label class="check" id="cx-pago"><input type="checkbox" name="pago" ${l.pago ? 'checked' : ''}> <span>${desp ? 'Já paguei' : 'Já recebi'}</span></label>
-      ${novo ? `<div class="grade-2">${campo({ nome: 'repetir', rotulo: 'Repetir', tipo: 'select', obrig: true, valor: 'nao', opcoes: [['nao', 'Não repetir'], ['parcelado', 'Parcelado (divide o valor)'], ['mensal', 'Todo mês (valor fixo)']] })}
-        ${campo({ nome: 'vezes', rotulo: 'Quantas vezes', tipo: 'number', obrig: true, valor: 2, attrs: 'min="2" max="420" inputmode="numeric" disabled' })}</div>` : (l.parcelas ? `<p class="peq sub">Parcela ${l.parcela} de ${l.parcelas}.</p>` : '')}
+      ${novo ? `<div class="grade-2">${campo({ nome: 'repetir', rotulo: 'Repetição', tipo: 'select', obrig: true, valor: 'nao', opcoes: [['nao', 'Acontece uma vez só'], ['mensal', 'Todo mês (sem data para acabar)'], ['parcelado', 'Parcelado (divide o valor)']] })}
+        <div id="cx-vezes" class="oculto">${campo({ nome: 'vezes', rotulo: 'Número de parcelas', tipo: 'number', obrig: true, valor: 2, attrs: 'min="2" max="420" inputmode="numeric"' })}</div></div>
+        <p class="peq sub oculto" id="info-mensal">🔁 O Prumo lança este valor todo mês, sempre com 12 meses à frente, até você encerrar a repetição.</p>`
+        : l.recorrente ? `<div class="info-serie">🔁 <span>Repete <b>todo mês</b>, sem data para acabar.</span><button type="button" class="bt bt-link" id="b-encerrar">Encerrar repetição</button></div>`
+        : l.parcelas ? `<div class="info-serie">🧾 <span>Parcela <b>${l.parcela} de ${l.parcelas}</b>.</span></div>` : ''}
       <details ${l.favorecido_id || (l.tags || []).length || l.obs ? 'open' : ''}><summary class="peq" style="cursor:pointer;margin-bottom:10px;color:var(--petroleo);font-weight:600">Mais detalhes (${desp ? 'favorecido' : 'pagador'}, etiquetas, observação)</summary>
-        ${campo({ nome: 'favorecido_id', rotulo: desp ? 'Para quem pagou' : 'Quem pagou', tipo: 'select', valor: l.favorecido_id || '', opcoes: [['', '—'], ...db.favorecidos.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map(f => [f.id, f.nome])] })}
+        ${campo({ nome: 'favorecido_id', rotulo: desp ? 'Para quem pagou' : 'Quem pagou', tipo: 'select', valor: l.favorecido_id || '', opcoes: [['', 'Nenhum'], ...ordenar(db.favorecidos).map(f => [f.id, f.nome])] })}
         ${campo({ nome: 'tags', rotulo: 'Etiquetas', valor: (l.tags || []).join(', '), max: 200, ajuda: tagsUsadas.length ? 'Já usadas: ' + tagsUsadas.slice(0, 8).map(esc).join(', ') : 'Separe por vírgula. Ex.: viagem, trabalho' })}
         ${campo({ nome: 'obs', rotulo: 'Observação', tipo: 'textarea', valor: l.obs || '', max: 1000 })}</details>
       <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="b-exc" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button><button type="button" class="bt bt-sec" id="b-dup">${ic('duplicar', 18)} Duplicar</button>`}
@@ -355,7 +438,7 @@ const Telas = (() => {
       const natInfo = () => {
         const k = A.porId('categorias', f.categoria_id.value), el = $('#nat-info', f);
         if (!desp) { el.innerHTML = ''; return; }
-        el.innerHTML = k ? (k.natureza === 'fixo' ? '🧱 Custo <b>fixo</b> (definido na categoria)' : '〰️ Custo <b>variável</b> (definido na categoria)') : '<span class="sub">Sem categoria: conta como variável</span>';
+        el.innerHTML = k ? `<span>${k.natureza === 'fixo' ? '📌 Custo <b>fixo</b>' : '〰️ Custo <b>variável</b>'} (definido na categoria)</span>` : '';
       };
       const atualizaPago = () => {
         const cartao = f.forma?.value.startsWith('k:');
@@ -364,7 +447,15 @@ const Telas = (() => {
       };
       f.forma.addEventListener('change', atualizaPago); f.categoria_id.addEventListener('change', natInfo);
       atualizaPago(); natInfo();
-      if (f.repetir) f.repetir.addEventListener('change', () => { f.vezes.disabled = f.repetir.value === 'nao'; if (f.repetir.value === 'mensal' && +f.vezes.value < 3) f.vezes.value = 12; });
+      const vezesVis = () => { const p = f.repetir?.value === 'parcelado'; $('#cx-vezes', f)?.classList.toggle('oculto', !p); f.vezes && (f.vezes.disabled = !p); $('#info-mensal', f)?.classList.toggle('oculto', f.repetir?.value !== 'mensal'); };
+      if (f.repetir) { f.repetir.addEventListener('change', vezesVis); vezesVis(); }
+      const enc = $('#b-encerrar', f);
+      if (enc) enc.onclick = async () => {
+        const futuras = serie.filter(x => x.data >= l.data && !x.pago);
+        if (!await confirmar('Encerrar repetição', `A conta <b>${esc(l.descricao)}</b> deixa de se repetir. ${futuras.length ? `Os <b>${futuras.length} lançamento(s) ainda não ${desp ? 'pagos' : 'recebidos'}</b> a partir de ${UI.dataBR(l.data)} serão apagados.` : ''} O que já foi ${desp ? 'pago' : 'recebido'} continua no histórico.`, { ok: 'Encerrar', perigo: true })) return;
+        const resto = serie.filter(x => !futuras.includes(x)).map(x => x.id);
+        if (await tratar(async () => { if (futuras.length) await Dados.excluir('lancamentos', futuras.map(x => x.id)); if (resto.length) await Dados.atualizar('lancamentos', resto, { recorrente: false }); }, 'Repetição encerrada.')) fechar();
+      };
       // sugere a categoria pela descrição já usada antes
       f.descricao.addEventListener('change', () => {
         const ant = [...db.lancamentos].reverse().find(x => x.descricao.replace(/ \(\d+\/\d+\)$/, '').toLowerCase() === f.descricao.value.trim().toLowerCase() && x.tipo === tipo);
@@ -373,7 +464,7 @@ const Telas = (() => {
       const v = ligarForm(f, {
         valor: valorRegra(), data: dataRegra,
         descricao: { valida: x => x.trim().length ? '' : 'Informe a descrição.' },
-        vezes: { valida: x => (f.repetir?.value === 'nao' || (+x >= 2 && +x <= 420 && Number.isInteger(+x))) ? '' : 'Entre 2 e 420.' },
+        vezes: { mascara: x => V.mascaras.inteiro(x, 3), valida: x => (f.repetir?.value !== 'parcelado' || (+x >= 2 && +x <= 420 && Number.isInteger(+x))) ? '' : 'De 2 a 420 parcelas.' },
         tags: { valida: x => x.split(',').filter(t => t.trim()).length > 10 ? 'No máximo 10 etiquetas.' : x.split(',').some(t => t.trim().length > 30) ? 'Cada etiqueta com até 30 letras.' : '' },
       });
       f.addEventListener('submit', async e => {
@@ -394,19 +485,20 @@ const Telas = (() => {
         const b = f.querySelector('[type=submit]');
         await ocupado(b, async () => {
           if (novo) {
-            const n = d.repetir === 'nao' ? 1 : +d.vezes, grupo = n > 1 ? Dados.uuid() : null;
+            const mensal = d.repetir === 'mensal';
+            const n = d.repetir === 'parcelado' ? +d.vezes : mensal ? MESES_FRENTE : 1, grupo = n > 1 ? Dados.uuid() : null;
             const itens = [];
             const parcelaV = d.repetir === 'parcelado' ? Math.floor(base.valor / n * 100) / 100 : base.valor;
             for (let k = 0; k < n; k++) {
               const data = UI.somaMes(d.data, k, +d.data.slice(8));
-              const it = { ...base, data, grupo };
+              const it = { ...base, data, grupo, ...(mensal ? { recorrente: true } : {}) };
               if (d.repetir === 'parcelado') { it.valor = k === n - 1 ? r2(base.valor - parcelaV * (n - 1)) : parcelaV; it.parcela = k + 1; it.parcelas = n; it.descricao = `${base.descricao} (${k + 1}/${n})`; }
               if (cartao) it.fatura = A.calcFatura(cartao, data);
               if (k > 0 && !cartao) { it.pago = data <= UI.hoje() ? base.pago : false; it.data_pagamento = it.pago ? data : null; }
               itens.push(it);
             }
             if (itens.some(i => i.valor <= 0)) { aviso('Valor pequeno demais para tantas parcelas.', 'erro'); return; }
-            if (await tratar(() => Dados.inserir('lancamentos', itens), n > 1 ? `${n} ${desp ? 'despesas' : 'receitas'} criadas.` : (desp ? 'Despesa salva.' : 'Receita salva.'))) fechar();
+            if (await tratar(() => Dados.inserir('lancamentos', itens), mensal ? `${desp ? 'Despesa' : 'Receita'} mensal salva: se repete todo mês.` : n > 1 ? `${n} parcelas criadas.` : (desp ? 'Despesa salva.' : 'Receita salva.'))) fechar();
           } else {
             const ids = [l.id];
             if (l.grupo) {
@@ -450,7 +542,7 @@ const Telas = (() => {
     janela({ titulo: novo ? 'Transferir entre contas' : 'Editar transferência', corpo: `<form novalidate>
       <div class="lanc-cab transf"><span class="ico">${ic('transf', 22)}</span><div><b>Mover dinheiro entre suas contas</b><small>Não conta como despesa nem como receita</small></div></div>
       <div class="grade-2">${campo({ nome: 'valor', rotulo: 'Valor (R$)', obrig: true, valor: UI.valorEdit(l.valor), attrs: 'inputmode="numeric" placeholder="0,00"' })}${campo({ nome: 'data', rotulo: 'Data', tipo: 'date', obrig: true, valor: l.data })}</div>
-      <div class="grade-2">${campo({ nome: 'de', rotulo: 'Sai da conta', tipo: 'select', obrig: true, valor: l.conta_id || '', opcoes: [['', 'Escolha…'], ...contas.map(k => [k.id, k.nome])] })}${campo({ nome: 'para', rotulo: 'Vai para a conta', tipo: 'select', obrig: true, valor: l.conta_destino_id || '', opcoes: [['', 'Escolha…'], ...contas.map(k => [k.id, k.nome])] })}</div>
+      <div class="grade-2">${campo({ nome: 'de', rotulo: 'Sai da conta', tipo: 'select', obrig: true, valor: l.conta_id || '', opcoes: [['', 'Selecione a conta…'], ...ordenar(contas).map(k => [k.id, `${k.nome} (${moedaTxt(A.saldoConta(k, UI.hoje()))})`])] })}${campo({ nome: 'para', rotulo: 'Vai para a conta', tipo: 'select', obrig: true, valor: l.conta_destino_id || '', opcoes: [['', 'Selecione a conta…'], ...ordenar(contas).map(k => [k.id, k.nome])] })}</div>
       ${campo({ nome: 'descricao', rotulo: 'Descrição', obrig: true, max: 120, valor: l.descricao })}
       <label class="check"><input type="checkbox" name="pago" ${l.pago ? 'checked' : ''}> <span>Já foi feita</span></label>
       <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="ex" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button>`}<button class="bt bt-pri">${ic('check', 18)} Salvar</button></div></form>`,
@@ -468,10 +560,14 @@ const Telas = (() => {
   function contas(c) {
     const h = UI.hoje(), fim = fimMes(h.slice(0, 7));
     const ativas = db.contas.filter(k => k.ativa), arquivadas = db.contas.filter(k => !k.ativa);
-    c.innerHTML = `<div class="barra-ferr"><button class="bt bt-pri" id="n-conta">${ic('mais', 18)} Nova conta</button><button class="bt bt-sec" id="n-cartao">${ic('cartao', 18)} Novo cartão</button><button class="bt bt-sec" id="n-transf">⇄ Transferir</button></div>
-      <div class="grade g-21"><div class="painel"><h3>Contas <small>Total hoje: <b class="num">${moeda(A.saldoTotal(h))}</b></small></h3>
-        ${ativas.map(k => `<div class="item clicavel" data-conta="${k.id}"><span class="ic" style="background:${esc(k.cor)};color:#fff">${ic('contas', 18)}</span><span class="meio"><b>${esc(k.nome)}</b><small>${TIPOS_CONTA[k.tipo]}${k.banco ? ' · ' + esc(k.banco) : ''}</small></span>
-          <span class="dir"><b class="num ${A.saldoConta(k, h) < 0 ? 'neg' : ''}">${moeda(A.saldoConta(k, h))}</b><small class="sub">previsto fim do mês ${moeda(A.saldoConta(k, fim, true))}</small></span></div>`).join('') || vazio('Nenhuma conta ativa.')}
+    const totalHoje = A.saldoTotal(h), totalFim = r2(ativas.reduce((s, k) => s + A.saldoConta(k, fim, true), 0));
+    c.innerHTML = `<div class="acoes-topo">
+        <button class="acao-card ac-conta" id="n-conta"><span class="ac-ic">${ic('contas', 22)}</span><span class="ac-txt"><b>Nova conta</b><small>Banco, poupança ou carteira</small></span><span class="ac-mais">${ic('mais', 18)}</span></button>
+        <button class="acao-card ac-cartao" id="n-cartao"><span class="ac-ic">${ic('cartao', 22)}</span><span class="ac-txt"><b>Novo cartão</b><small>Crédito, com fatura automática</small></span><span class="ac-mais">${ic('mais', 18)}</span></button></div>
+      <div class="grade g-21"><div class="painel painel-contas"><h3>Contas <button class="bt-transf" id="n-transf" ${ativas.length < 2 ? 'disabled title="Cadastre pelo menos duas contas para transferir"' : ''}>${ic('transf', 16)} Transferir</button></h3>
+        ${ordenar(ativas).map(k => `<div class="item clicavel" data-conta="${k.id}"><span class="ic" style="background:${esc(k.cor)};color:#fff">${ic(k.tipo === 'carteira' ? 'carteira' : 'contas', 18)}</span><span class="meio"><b>${esc(k.nome)}</b><small>${TIPOS_CONTA[k.tipo]}${k.banco ? ' · ' + esc(k.banco) : ''}</small></span>
+          <span class="dir"><b class="num ${A.saldoConta(k, h) < 0 ? 'neg' : ''}">${moeda(A.saldoConta(k, h))}</b><small class="sub"><span class="so-pc">previsto </span>fim do mês ${moeda(A.saldoConta(k, fim, true))}</small></span></div>`).join('') || vazio('Nenhuma conta ativa.')}
+        <div class="total-contas"><span class="tc-rot">${ic('carteira', 18)} Total em contas hoje</span><span class="tc-val"><b class="num ${totalHoje < 0 ? 'neg' : ''}">${moeda(totalHoje)}</b><small class="sub">previsto no fim do mês ${moeda(totalFim)}</small></span></div>
         ${arquivadas.length ? `<details style="margin-top:10px"><summary class="peq sub" style="cursor:pointer">Contas arquivadas (${arquivadas.length})</summary>${arquivadas.map(k => `<div class="item clicavel" data-conta="${k.id}"><span class="ic" style="background:var(--borda)">${ic('contas', 18)}</span><span class="meio"><b>${esc(k.nome)}</b></span><span class="dir num">${moeda(A.saldoConta(k, h))}</span></div>`).join('')}</details>` : ''}</div>
       <div class="painel"><h3>Patrimônio por tipo</h3>${(() => { const t = {}; ativas.forEach(k => (t[k.tipo] = (t[k.tipo] || 0) + A.saldoConta(k, h))); const it = Object.entries(t).filter(([, v]) => v > 0).map(([k, v], i) => ({ nome: TIPOS_CONTA[k], valor: r2(v), cor: ['#0E4A5A', '#1E9E6A', '#E2A93B', '#3A7BD5', '#8D98A0'][i % 5] })); const gm = A.guardadoMetas(); if (gm > 0) it.push({ nome: 'Metas e investimentos', valor: r2(gm), cor: '#C2569B' });
         return UI.rosca(it, { rotulo: 'Total' }) + `<div class="legenda" style="margin-top:12px">${it.map(x => `<div><i class="ponto" style="background:${x.cor}"></i><span>${esc(x.nome)}</span><b class="num">${moeda(x.valor)}</b></div>`).join('')}</div>`; })()}</div></div>
@@ -479,11 +575,11 @@ const Telas = (() => {
       <div class="grade g-3">${db.cartoes.map(k => { const f = A.faturaAtual(k), usado = A.limiteUsado(k);
         return `<div class="cartao-cc" data-cartao="${k.id}" style="background:linear-gradient(135deg, ${esc(k.cor)}, #111a20);${k.ativo ? '' : 'opacity:.5'}" tabindex="0" role="button" aria-label="Ver faturas do ${esc(k.nome)}">
           <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">${esc(k.nome)}</b><span class="peq" style="opacity:.8;text-transform:uppercase">${esc(k.bandeira || '')}</span></div>
-          <div><div class="peq" style="opacity:.8">Fatura atual · vence ${UI.dataBR(f.vencimento)}</div><div class="num" style="font-size:24px;font-weight:800">${moeda(f.total)}</div></div>
+          <div><div class="peq" style="opacity:.8">Fatura atual · vence ${UI.dataBR(f.vencimento)}</div><div class="num" style="font-size:21px;font-weight:800">${moeda(f.total)}</div></div>
           <div><div class="barra"><i style="width:${Math.min(100, usado / (k.limite || 1) * 100)}%"></i></div><div class="peq" style="display:flex;justify-content:space-between;margin-top:5px;opacity:.85"><span>Disponível ${moeda(k.limite - usado)}</span><span>Fecha dia ${k.dia_fechamento}</span></div></div></div>`; }).join('') || `<div class="painel">${vazio('Nenhum cartão cadastrado.', '<br>Cadastre para acompanhar faturas e limite.')}</div>`}</div>`;
     $('#n-conta', c).onclick = () => formConta();
     $('#n-cartao', c).onclick = () => formCartao();
-    $('#n-transf', c).onclick = () => formTransferencia();
+    $('#n-transf', c).onclick = () => formTransferencia(null, { conta_id: ativas[0]?.id, conta_destino_id: ativas[1]?.id });
     $$('[data-conta]', c).forEach(e => e.addEventListener('click', () => formConta(A.porId('contas', e.dataset.conta))));
     $$('[data-cartao]', c).forEach(e => { const abrir = () => verFaturas(A.porId('cartoes', e.dataset.cartao)); e.addEventListener('click', abrir); e.addEventListener('keydown', ev => ev.key === 'Enter' && abrir()); });
   }
@@ -493,13 +589,17 @@ const Telas = (() => {
     janela({ titulo: novo ? 'Nova conta' : 'Editar conta', corpo: `<form novalidate>
       ${campo({ nome: 'nome', rotulo: 'Nome da conta', obrig: true, max: 60, valor: k.nome, attrs: 'list="lista-nomes-conta" autocomplete="off" placeholder="Ex.: Nubank, Itaú, Carteira"' })}${UI.sugestoes('lista-nomes-conta', ['Carteira', 'Conta corrente', 'Poupança', 'Conta salário', ...Listas.bancos().slice(0, 40)])}
       <div class="grade-2">${campo({ nome: 'tipo', rotulo: 'Tipo', tipo: 'select', obrig: true, valor: k.tipo, opcoes: Object.entries(TIPOS_CONTA) })}
-      ${campo({ nome: 'banco', rotulo: 'Banco / instituição', max: 60, valor: k.banco, attrs: 'list="lista-bancos" autocomplete="off" placeholder="Comece a digitar o nome do banco"' })}</div>${UI.sugestoes('lista-bancos', Listas.bancos())}
-      ${campo({ nome: 'saldo_inicial', rotulo: 'Saldo inicial (R$)', valor: UI.valorEdit(k.saldo_inicial), attrs: 'inputmode="decimal" placeholder="0,00"', ajuda: 'Quanto havia na conta antes do primeiro lançamento. Use “-” para saldo negativo.' })}
+      ${campo({ nome: 'banco', rotulo: 'Banco / instituição', obrig: k.tipo !== 'carteira', max: 60, valor: k.banco, attrs: 'list="lista-bancos" autocomplete="off" placeholder="Comece a digitar o nome do banco"' })}</div>${UI.sugestoes('lista-bancos', Listas.bancos())}
+      ${campo({ nome: 'saldo_inicial', rotulo: 'Saldo inicial (R$)', obrig: true, sinal: true, valor: UI.valorEdit(k.saldo_inicial ?? 0), ajuda: 'Quanto havia na conta antes do primeiro lançamento. Para saldo negativo, comece com o sinal “-”.' })}
       ${seletorCor(k.cor)}
       ${novo ? '' : `<label class="check"><input type="checkbox" name="ativa" ${k.ativa ? 'checked' : ''}> <span>Conta ativa (desmarque para arquivar sem perder o histórico)</span></label>`}
       <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="aj" style="margin-right:auto">Ajustar saldo</button><button type="button" class="bt bt-sec" id="ex" style="color:var(--coral)">${ic('lixo', 18)} Excluir</button>`}<button class="bt bt-pri">Salvar</button></div></form>`,
       aoAbrir: (cx, fechar) => {
         const f = cx.querySelector('form'); ligarCores(f);
+        // carteira (dinheiro vivo) não tem banco; os outros tipos precisam dizer qual é
+        const bancoObrig = () => { const ob = f.tipo.value !== 'carteira', cx2 = f.querySelector('[data-campo="banco"]'); f.banco.required = ob;
+          cx2.querySelector('span').innerHTML = 'Banco / instituição' + (ob ? ' <b class="obrig" aria-hidden="true">*</b>' : ' <small class="sub">(opcional)</small>'); };
+        f.tipo.addEventListener('change', bancoObrig); bancoObrig();
         const v = ligarForm(f, { saldo_inicial: { valida: x => isNaN(V.valor(x)) ? 'Valor inválido. Ex.: 1.250,00' : Math.abs(V.valor(x)) >= 1e12 ? 'Valor alto demais.' : '' } });
         f.addEventListener('submit', async e => {
           e.preventDefault(); if (!v.validar()) return; const d = v.valores();
@@ -520,7 +620,7 @@ const Telas = (() => {
   function ajustarSaldo(k) {
     const atual = A.saldoConta(k, UI.hoje());
     janela({ titulo: 'Ajustar saldo — ' + k.nome, corpo: `<form novalidate><p class="sub">Saldo no Prumo hoje: <b class="num">${moeda(atual)}</b>. Informe o saldo real que aparece no banco; a diferença vira um lançamento de ajuste.</p>
-      ${campo({ nome: 'real', rotulo: 'Saldo real hoje (R$)', obrig: true, attrs: 'inputmode="decimal" placeholder="0,00"' })}<div class="acoes"><button class="bt bt-pri">Ajustar</button></div></form>`,
+      ${campo({ nome: 'real', rotulo: 'Saldo real hoje (R$)', obrig: true, sinal: true, ajuda: 'Para saldo negativo, comece com o sinal “-”.' })}<div class="acoes"><button class="bt bt-pri">Ajustar</button></div></form>`,
       aoAbrir: (cx, fechar) => {
         const f = cx.querySelector('form'); const v = ligarForm(f, { real: { valida: x => isNaN(V.valor(x)) ? 'Valor inválido.' : '' } });
         f.addEventListener('submit', async e => {
@@ -535,17 +635,17 @@ const Telas = (() => {
     const novo = !k; k = k || { dia_fechamento: 1, dia_vencimento: 10, limite: 0, cor: '#5B3C88', ativo: true, bandeira: 'mastercard' };
     janela({ titulo: novo ? 'Novo cartão de crédito' : 'Editar cartão', corpo: `<form novalidate>
       ${campo({ nome: 'nome', rotulo: 'Nome do cartão', obrig: true, max: 60, valor: k.nome, attrs: 'list="lista-cartoes" autocomplete="off" placeholder="Ex.: Nubank, Inter Gold"' })}${UI.sugestoes('lista-cartoes', Listas.nomesCartao())}
-      <div class="grade-2">${campo({ nome: 'bandeira', rotulo: 'Bandeira', tipo: 'select', valor: k.bandeira, opcoes: [['visa', 'Visa'], ['mastercard', 'Mastercard'], ['elo', 'Elo'], ['amex', 'American Express'], ['hipercard', 'Hipercard'], ['outra', 'Outra']] })}
-      ${campo({ nome: 'limite', rotulo: 'Limite (R$)', obrig: true, valor: UI.valorEdit(k.limite), attrs: 'inputmode="numeric" placeholder="0,00"' })}</div>
-      <div class="grade-2">${campo({ nome: 'dia_fechamento', rotulo: 'Dia do fechamento', tipo: 'number', obrig: true, valor: k.dia_fechamento, attrs: 'min="1" max="31" inputmode="numeric"' })}
-      ${campo({ nome: 'dia_vencimento', rotulo: 'Dia do vencimento', tipo: 'number', obrig: true, valor: k.dia_vencimento, attrs: 'min="1" max="31" inputmode="numeric"' })}</div>
-      ${campo({ nome: 'conta_id', rotulo: 'Conta que paga a fatura', tipo: 'select', valor: k.conta_id || '', opcoes: [['', '—'], ...db.contas.filter(x => x.ativa).map(x => [x.id, x.nome])] })}
+      <div class="grade-2">${campo({ nome: 'bandeira', rotulo: 'Bandeira', tipo: 'select', obrig: true, valor: k.bandeira, opcoes: [['visa', 'Visa'], ['mastercard', 'Mastercard'], ['elo', 'Elo'], ['amex', 'American Express'], ['hipercard', 'Hipercard'], ['outra', 'Outra']] })}
+      ${campo({ nome: 'limite', rotulo: 'Limite (R$)', obrig: true, valor: UI.valorEdit(k.limite) })}</div>
+      <div class="grade-2">${campo({ nome: 'dia_fechamento', rotulo: 'Dia do fechamento', obrig: true, valor: k.dia_fechamento, attrs: 'inputmode="numeric" maxlength="2" placeholder="1 a 31"' })}
+      ${campo({ nome: 'dia_vencimento', rotulo: 'Dia do vencimento', obrig: true, valor: k.dia_vencimento, attrs: 'inputmode="numeric" maxlength="2" placeholder="1 a 31"' })}</div>
+      ${campo({ nome: 'conta_id', rotulo: 'Conta que paga a fatura', tipo: 'select', obrig: true, valor: k.conta_id || (db.contas.find(x => x.ativa && x.tipo === 'corrente')?.id || ''), opcoes: [['', 'Selecione a conta…'], ...ordenar(db.contas.filter(x => x.ativa || x.id === k.conta_id)).map(x => [x.id, x.nome])] })}
       ${seletorCor(k.cor)}
       ${novo ? '' : `<label class="check"><input type="checkbox" name="ativo" ${k.ativo ? 'checked' : ''}> <span>Cartão ativo</span></label>`}
       <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="ex" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button>`}<button class="bt bt-pri">Salvar</button></div></form>`,
       aoAbrir: (cx, fechar) => {
         const f = cx.querySelector('form'); ligarCores(f);
-        const dia = { valida: x => Number.isInteger(+x) && +x >= 1 && +x <= 31 ? '' : 'Dia entre 1 e 31.' };
+        const dia = { mascara: V.mascaras.dia, valida: x => Number.isInteger(+x) && +x >= 1 && +x <= 31 ? '' : 'Dia entre 1 e 31.' };
         const v = ligarForm(f, { limite: valorRegra(0), dia_fechamento: dia, dia_vencimento: dia });
         f.addEventListener('submit', async e => {
           e.preventDefault(); if (!v.validar()) return; const d = v.valores();
@@ -598,7 +698,7 @@ const Telas = (() => {
     const f = A.faturas(k).find(x => x.vencimento === venc); if (!f) return;
     const aberto = f.itens.filter(i => !i.pago), total = A.soma(aberto);
     janela({ titulo: `Pagar fatura ${k.nome}`, corpo: `<form novalidate><p>Fatura com vencimento em <b>${UI.dataBR(venc)}</b>: <b class="num">${moeda(total)}</b> em aberto (${aberto.length} compra(s)).</p>
-      ${campo({ nome: 'conta', rotulo: 'Pagar com a conta', tipo: 'select', obrig: true, valor: k.conta_id || '', opcoes: [['', 'Escolha…'], ...db.contas.filter(x => x.ativa).map(x => [x.id, `${x.nome} (saldo ${moedaTxt(A.saldoConta(x, UI.hoje()))})`])] })}
+      ${campo({ nome: 'conta', rotulo: 'Pagar com a conta', tipo: 'select', obrig: true, valor: k.conta_id || '', opcoes: [['', 'Selecione a conta…'], ...db.contas.filter(x => x.ativa).map(x => [x.id, `${x.nome} (saldo ${moedaTxt(A.saldoConta(x, UI.hoje()))})`])] })}
       ${campo({ nome: 'data', rotulo: 'Data do pagamento', tipo: 'date', obrig: true, valor: UI.hoje() })}
       <p class="peq sub">O pagamento sai da conta escolhida e as compras ficam marcadas como pagas. Para pagamento parcial, use “Nova compra” com o saldo restante na próxima fatura.</p>
       <div class="acoes"><button class="bt bt-pri">Confirmar pagamento de ${esc(moedaTxt(total))}</button></div></form>`,
@@ -665,7 +765,7 @@ const Telas = (() => {
         <div class="painel indicador topo-receita"><div class="rot">${ic('cofre', 16)} Guardado em metas e investimentos</div><div class="val num">${moeda(guardado)}</div><div class="det">É seu: é um bem (ativo), só está separado</div></div>
         <div class="painel indicador"><div class="rot">Disponível nas contas</div><div class="val num">${moeda(emContas)}</div><div class="det">Saldo para o dia a dia</div></div>
         <div class="painel indicador"><div class="rot">Patrimônio (contas + guardado)</div><div class="val num">${moeda(emContas + guardado)}</div><div class="det">Guardar não diminui o patrimônio</div></div></div>
-      <p class="peq sub" style="margin:0 0 14px">Ao <b>guardar</b>, o dinheiro sai do saldo da conta e vai para a reserva da meta — não é despesa. Ao <b>retirar</b>, ele volta para a conta. Rendimentos entram sem sair de nenhuma conta.</p>
+      <div class="nota-info" style="margin:0 0 14px">${ic('cofre', 18)}<p>Ao <b>guardar</b>, o dinheiro sai do saldo da conta e vai para a reserva da meta — não é despesa. Ao <b>retirar</b>, ele volta para a conta. Rendimentos entram sem sair de nenhuma conta.</p></div>
       <div class="grade g-3">${ativas.map(card).join('') || `<div class="painel">${vazio('Nenhuma meta ainda.', '<br>Reserva de emergência, viagem, carro, aposentadoria…')}</div>`}</div>
       ${feitas.length ? `<h3 style="margin:22px 0 12px">Concluídas</h3><div class="grade g-3">${feitas.map(card).join('')}</div>` : ''}`;
     $('#n-meta', c).onclick = () => formMeta();
@@ -682,10 +782,10 @@ const Telas = (() => {
     janela({ titulo: novo ? 'Nova meta' : 'Editar meta', corpo: `<form novalidate>
       ${campo({ nome: 'nome', rotulo: 'Nome da meta', obrig: true, max: 60, valor: m.nome, attrs: 'placeholder="Ex.: Reserva de emergência"' })}
       <div class="grade-2">${campo({ nome: 'valor_alvo', rotulo: 'Quanto quer juntar (R$)', obrig: true, valor: UI.valorEdit(m.valor_alvo), attrs: 'inputmode="numeric"' })}
-      ${campo({ nome: 'prazo', rotulo: 'Até quando', tipo: 'date', valor: m.prazo, attrs: `min="${UI.hoje()}"` })}</div>
+      ${campo({ nome: 'prazo', rotulo: 'Até quando', tipo: 'date', obrig: true, valor: m.prazo, attrs: `min="${UI.hoje()}"`, ajuda: 'Com o prazo, o Prumo calcula quanto guardar por mês.' })}</div>
       ${UI.seletorIcone(m.icone)}
       ${seletorCor(m.cor)}
-      ${novo ? campo({ nome: 'inicial', rotulo: 'Já tenho guardado (R$)', valor: '', attrs: 'inputmode="numeric" placeholder="0,00"' }) : `<label class="check"><input type="checkbox" name="concluida" ${m.concluida ? 'checked' : ''}> <span>Meta concluída</span></label>`}
+      ${novo ? campo({ nome: 'inicial', rotulo: 'Já tenho guardado (R$)', valor: '' }) : `<label class="check"><input type="checkbox" name="concluida" ${m.concluida ? 'checked' : ''}> <span>Meta concluída</span></label>`}
       <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="ex" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button>`}<button class="bt bt-pri">Salvar</button></div></form>`,
       aoAbrir: (cx, fechar) => {
         const f = cx.querySelector('form'); ligarCores(f);
@@ -707,9 +807,9 @@ const Telas = (() => {
 
   function formAporte(m, sinal) {
     janela({ titulo: (sinal > 0 ? 'Guardar em: ' : 'Retirar de: ') + m.nome, corpo: `<form novalidate>
-      <div class="grade-2">${campo({ nome: 'valor', rotulo: 'Valor (R$)', obrig: true, attrs: 'inputmode="numeric" placeholder="0,00"' })}${campo({ nome: 'data', rotulo: 'Data', tipo: 'date', obrig: true, valor: UI.hoje() })}</div>
-      ${campo({ nome: 'conta', rotulo: sinal > 0 ? 'De onde sai o dinheiro' : 'Para onde volta o dinheiro', tipo: 'select', valor: db.contas.find(x => x.ativa)?.id || '', opcoes: [...db.contas.filter(x => x.ativa).map(x => [x.id, (sinal > 0 ? 'Sai da conta ' : 'Volta para a conta ') + x.nome]), ['', sinal > 0 ? 'Rendimento ou dinheiro de fora (não sai de nenhuma conta)' : 'Não volta para nenhuma conta (gastei direto)']] })}
-      <p class="peq sub nat-info">${ic('cofre', 16)} ${sinal > 0 ? 'Isso <b>não é uma despesa</b>: o dinheiro continua sendo seu. Ele só sai do saldo da conta e passa a ficar guardado na meta (seu patrimônio não muda).' : 'O valor sai da meta e volta para o saldo da conta escolhida. Não conta como receita.'}</p>
+      <div class="grade-2">${campo({ nome: 'valor', rotulo: 'Valor (R$)', obrig: true })}${campo({ nome: 'data', rotulo: 'Data', tipo: 'date', obrig: true, valor: UI.hoje() })}</div>
+      ${campo({ nome: 'conta', rotulo: sinal > 0 ? 'De onde sai o dinheiro' : 'Para onde volta o dinheiro', tipo: 'select', obrig: true, valor: db.contas.find(x => x.ativa)?.id || '', opcoes: [['', 'Selecione…'], ...ordenar(db.contas.filter(x => x.ativa)).map(x => [x.id, `${sinal > 0 ? 'Sai da conta' : 'Volta para a conta'} ${x.nome} (${moedaTxt(A.saldoConta(x, UI.hoje()))})`]), ['-', sinal > 0 ? 'Rendimento ou dinheiro de fora (não sai de nenhuma conta)' : 'Não volta para nenhuma conta (gastei direto)']] })}
+      <div class="nota-info">${ic('cofre', 18)}<p>${sinal > 0 ? 'Isso <b>não é uma despesa</b>. O dinheiro continua sendo seu: ele só sai do saldo da conta e fica guardado na meta. Seu patrimônio não muda.' : 'O valor sai da meta e volta para o saldo da conta escolhida. Isso não conta como receita.'}</p></div>
       ${campo({ nome: 'obs', rotulo: 'Observação', max: 200 })}
       <div class="acoes"><button class="bt ${sinal > 0 ? 'bt-ouro' : 'bt-pri'}">${sinal > 0 ? 'Guardar' : 'Retirar'}</button></div></form>`,
       aoAbrir: (cx, fechar) => {
@@ -717,10 +817,112 @@ const Telas = (() => {
         f.addEventListener('submit', async e => {
           e.preventDefault(); if (!v.validar()) return; const d = v.valores(), val = V.valor(d.valor);
           if (sinal < 0 && val > acumuladoMeta(m)) { v.erro('valor', 'Valor maior que o guardado na meta.'); return; }
-          const ok = await tratar(() => Dados.inserir('aportes', { meta_id: m.id, valor: sinal * val, data: d.data, obs: d.obs || null, conta_id: d.conta || null }),
+          const ok = await tratar(() => Dados.inserir('aportes', { meta_id: m.id, valor: sinal * val, data: d.data, obs: d.obs || null, conta_id: d.conta && d.conta !== '-' ? d.conta : null }),
             sinal > 0 ? 'Valor guardado! 💪' : 'Retirada registrada.');
           if (ok) { fechar(); if (sinal > 0 && acumuladoMeta(m) >= m.valor_alvo) { UI.confete(140); aviso(`🎉 Parabéns! Você atingiu a meta “${m.nome}”!`, 'ok'); } }
         });
+      } });
+  }
+
+  // ====================================================== DÍVIDAS E PATRIMÔNIO
+  // Patrimônio líquido = o que você tem (contas + metas + bens) − o que você deve (dívidas + cartões em aberto).
+  const TIPOS_DIV = { emprestimo: 'Empréstimo pessoal', consignado: 'Consignado', financiamento: 'Financiamento (casa, carro…)', cheque_especial: 'Cheque especial', cartao: 'Cartão (rotativo / parcelamento de fatura)', pessoa: 'Dívida com pessoa', outro: 'Outra' };
+  const TIPOS_BEM = { imovel: ['Imóvel', '🏠'], veiculo: ['Veículo', '🚗'], empresa: ['Empresa / participação', '💼'], eletronico: ['Eletrônicos e equipamentos', '💻'], outro: ['Outro bem', '📦'] };
+  const pctTxt = v => `${Number(v || 0).toFixed(2).replace('.', ',').replace(/,00$/, '')}%`;
+  // meses para quitar no sistema de parcelas iguais; null = a parcela não cobre nem os juros
+  function mesesQuitar(d) {
+    const i = (Number(d.taxa) || 0) / 100, S = Number(d.saldo) || 0, P = Number(d.parcela) || 0;
+    if (!S) return 0; if (!P) return null;
+    if (!i) return Math.ceil(S / P);
+    if (P <= S * i) return null;
+    return Math.ceil(-Math.log(1 - i * S / P) / Math.log(1 + i));
+  }
+  function jurosQuitar(d) { // soma exata dos juros mês a mês até quitar
+    const i = (Number(d.taxa) || 0) / 100, P = Number(d.parcela) || 0; let S = Number(d.saldo) || 0, j = 0, k = 0;
+    while (S > 0.005 && k++ < 600) { const m = S * i; j += m; S = S + m - P; }
+    return r2(j);
+  }
+  function resumoDividas() {
+    const ativas = (db.dividas || []).filter(d => !d.quitada);
+    const renda = A.mesesAte(UI.hoje().slice(0, 7), 4).slice(0, 3).map(A.resumoMes).reduce((s, x) => s + x.receitas, 0) / 3;
+    return { ativas, total: A.soma(ativas, d => d.saldo), parcelas: A.soma(ativas, d => d.parcela), renda: r2(renda),
+      caras: ativas.filter(d => d.taxa >= 6).sort((a, b) => b.taxa - a.taxa) };
+  }
+  function patrimonio(c) {
+    const h = UI.hoje(), dv = resumoDividas();
+    const emContas = A.saldoTotal(h), metasG = A.guardadoMetas(), bens = A.soma(db.bens || []), cartoes = A.soma(db.cartoes, k => A.limiteUsado(k));
+    const ativos = r2(Math.max(0, emContas) + metasG + bens), passivos = r2(dv.total + cartoes + Math.max(0, -emContas)), liquido = r2(ativos - passivos);
+    const compr = dv.renda ? dv.parcelas / dv.renda : 0;
+    // ordem para quitar (avalanche): primeiro a de juros mais altos
+    const ordem = dv.ativas.slice().sort((a, b) => b.taxa - a.taxa || a.saldo - b.saldo);
+    const card = d => { const n = mesesQuitar(d), pos = ordem.indexOf(d) + 1;
+      return `<div class="item clicavel" data-div="${d.id}"><span class="ic" style="background:var(--coral-cla);color:var(--coral);font-weight:800">${d.quitada ? '✓' : pos + 'º'}</span>
+        <span class="meio"><b>${esc(d.nome)}</b><small>${esc(TIPOS_DIV[d.tipo] || '')}${d.credor ? ' · ' + esc(d.credor) : ''} · juros ${pctTxt(d.taxa)} ao mês${d.dia ? ' · vence dia ' + d.dia : ''}</small>
+        <small class="${n === null && !d.quitada ? 'neg' : ''}">${d.quitada ? 'Quitada 🎉' : n === null ? '⚠️ A parcela não cobre os juros: a dívida só cresce' : n ? `Parcela ${moedaTxt(d.parcela)} · quita em ~${n} ${n === 1 ? 'mês' : 'meses'} (${UI.nomeMes(UI.somaMes(h, n).slice(0, 7))})` : ''}</small></span>
+        <span class="dir"><b class="num neg">${moeda(d.saldo)}</b><small class="sub">saldo devedor</small></span></div>`; };
+    c.innerHTML = `<div class="grade g-4" style="margin-bottom:14px">
+        <div class="painel indicador topo-receita"><div class="rot">${ic('cofre', 16)} O que você tem</div><div class="val num pos">${moeda(ativos)}</div><div class="det">contas + metas + bens</div></div>
+        <div class="painel indicador topo-despesa"><div class="rot">${ic('alerta', 16)} O que você deve</div><div class="val num neg">${moeda(passivos)}</div><div class="det">dívidas + cartões em aberto</div></div>
+        <div class="painel indicador destaque"><div class="rot">${ic('balanca', 16)} Patrimônio líquido</div><div class="val num">${moeda(liquido)}</div><div class="det">${liquido >= 0 ? 'você tem mais do que deve' : 'você deve mais do que tem'}</div></div>
+        <div class="painel indicador"><div class="rot">📉 Renda comprometida</div><div class="val num ${compr > .3 ? 'neg' : ''}">${dv.renda ? UI.pct(compr) : '—'}</div><div class="det">parcelas ${moeda(dv.parcelas)}/mês · ideal até 30%</div></div></div>
+      ${dv.caras.length ? `<div class="dica perigo" style="margin-bottom:14px"><span>⛔</span><span><b>${esc(dv.caras[0].nome)}</b> cobra ${pctTxt(dv.caras[0].taxa)} ao mês (${UI.pct(Math.pow(1 + dv.caras[0].taxa / 100, 12) - 1)} ao ano). Quite primeiro as dívidas mais caras ou troque por um crédito mais barato (consignado, por exemplo).</span></div>` : ''}
+      <div class="grade g-2">
+        <div class="painel"><h3>Dívidas <small>${dv.ativas.length} ativa(s) · ${moeda(dv.total)}</small></h3>
+          ${ordem.length ? `<p class="peq sub" style="margin:-4px 0 8px">A numeração mostra a ordem sugerida para quitar: primeiro a de juros mais altos (método “avalanche”), que economiza mais dinheiro.</p><div class="lista">${ordem.map(card).join('')}</div>` : vazio('Nenhuma dívida cadastrada. 🎉', '<br>Cadastre empréstimos e financiamentos para ver quando ficam quitados.')}
+          ${(db.dividas || []).some(d => d.quitada) ? `<details style="margin-top:10px"><summary class="peq sub" style="cursor:pointer">Dívidas quitadas (${db.dividas.filter(d => d.quitada).length})</summary><div class="lista">${db.dividas.filter(d => d.quitada).map(card).join('')}</div></details>` : ''}
+          <div class="acoes" style="justify-content:flex-start"><button class="bt bt-sec" id="n-div">${ic('mais', 18)} Nova dívida</button></div></div>
+        <div class="painel"><h3>Bens <small>${moeda(bens)}</small></h3>
+          ${(db.bens || []).length ? `<div class="lista">${ordenar(db.bens).map(b => `<div class="item clicavel" data-bem="${b.id}"><span class="ic" style="background:var(--ouro-cla)">${(TIPOS_BEM[b.tipo] || TIPOS_BEM.outro)[1]}</span><span class="meio"><b>${esc(b.nome)}</b><small>${esc((TIPOS_BEM[b.tipo] || TIPOS_BEM.outro)[0])}${b.obs ? ' · ' + esc(b.obs) : ''}</small></span><span class="dir"><b class="num">${moeda(b.valor)}</b><small class="sub">valor estimado</small></span></div>`).join('')}</div>` : vazio('Nenhum bem cadastrado.', '<br>Casa, carro, moto, equipamentos… entram no seu patrimônio.')}
+          <div class="acoes" style="justify-content:flex-start"><button class="bt bt-sec" id="n-bem">${ic('mais', 18)} Novo bem</button></div>
+          <div class="patr-barra" style="margin-top:14px">${UI.rosca([{ nome: 'Contas', valor: Math.max(0, emContas), cor: '#16325C' }, { nome: 'Metas e investimentos', valor: metasG, cor: '#D4A537' }, { nome: 'Bens', valor: bens, cor: '#2BB3A3' }].filter(x => x.valor > 0), { rotulo: 'Você tem' })}</div></div></div>`;
+    $('#n-div', c).onclick = () => formDivida();
+    $('#n-bem', c).onclick = () => formBem();
+    $$('[data-div]', c).forEach(el => el.onclick = () => formDivida(A.porId('dividas', el.dataset.div)));
+    $$('[data-bem]', c).forEach(el => el.onclick = () => formBem(A.porId('bens', el.dataset.bem)));
+  }
+  function novoPatrimonio() {
+    janela({ titulo: 'O que você quer cadastrar?', corpo: `<div class="escolha-lanc">
+      <button class="cartao-lanc despesa" data-q="d"><span class="ico">${ic('alerta', 26)}</span><b>Dívida</b><small>Empréstimo, financiamento, cheque especial</small></button>
+      <button class="cartao-lanc receita" data-q="b"><span class="ico">${ic('casa', 26)}</span><b>Bem</b><small>Imóvel, veículo, equipamento</small></button></div>`,
+      aoAbrir: (cx, fechar) => cx.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { fechar(); b.dataset.q === 'd' ? formDivida() : formBem(); }) });
+  }
+  function formDivida(d = null) {
+    const novo = !d; d = d || { tipo: 'emprestimo', taxa: 0 };
+    janela({ titulo: novo ? 'Nova dívida' : 'Editar dívida', corpo: `<form novalidate>
+      <div class="grade-2">${campo({ nome: 'nome', rotulo: 'Nome', obrig: true, max: 60, valor: d.nome, attrs: 'placeholder="Ex.: Financiamento do carro"' })}${campo({ nome: 'tipo', rotulo: 'Tipo', tipo: 'select', obrig: true, valor: d.tipo, opcoes: Object.entries(TIPOS_DIV) })}</div>
+      ${campo({ nome: 'credor', rotulo: 'Com quem (banco ou pessoa)', obrig: true, max: 80, valor: d.credor, attrs: 'list="lista-bancos-d" autocomplete="off"' })}${UI.sugestoes('lista-bancos-d', Listas.bancos())}
+      <div class="grade-2">${campo({ nome: 'saldo', rotulo: 'Quanto falta pagar hoje (R$)', obrig: true, valor: UI.valorEdit(d.saldo), ajuda: 'O saldo devedor que aparece no banco.' })}${campo({ nome: 'taxa', rotulo: 'Juros (% ao mês)', obrig: true, valor: String(d.taxa ?? 0).replace('.', ','), ajuda: 'Está no contrato. Ex.: 1,99' })}</div>
+      <div class="grade-2">${campo({ nome: 'parcela', rotulo: 'Parcela mensal (R$)', obrig: true, valor: UI.valorEdit(d.parcela) })}${campo({ nome: 'dia', rotulo: 'Dia do vencimento', valor: d.dia || '', attrs: 'inputmode="numeric" maxlength="2" placeholder="1 a 31"' })}</div>
+      <div id="sim-div" class="nota-info"></div>
+      ${campo({ nome: 'obs', rotulo: 'Observação', tipo: 'textarea', max: 500, valor: d.obs || '' })}
+      ${novo ? '' : `<label class="check"><input type="checkbox" name="quitada" ${d.quitada ? 'checked' : ''}> <span>Dívida quitada</span></label>`}
+      <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="ex" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button>`}<button class="bt bt-pri">Salvar</button></div></form>`,
+      aoAbrir: (cx, fechar) => {
+        const f = cx.querySelector('form');
+        const v = ligarForm(f, { saldo: valorRegra(0), parcela: valorRegra(0), taxa: { valida: x => { const n = V.valor(x); return isNaN(n) || n < 0 || n > 100 ? 'Taxa entre 0 e 100%.' : ''; } }, dia: { mascara: V.mascaras.dia, valida: x => +x >= 1 && +x <= 31 ? '' : 'Dia entre 1 e 31.' } });
+        const sim = () => { const x = { saldo: V.valor(f.saldo.value) || 0, taxa: V.valor(f.taxa.value) || 0, parcela: V.valor(f.parcela.value) || 0 }, n = mesesQuitar(x);
+          $('#sim-div', f).innerHTML = !x.saldo ? '' : n === null ? `${ic('alerta', 18)}<p>Com essa parcela a dívida <b>não diminui</b>: os juros do mês (${moedaTxt(x.saldo * x.taxa / 100)}) são maiores que a parcela.</p>`
+            : `${ic('cal', 18)}<p>Quita em <b>${n} ${n === 1 ? 'mês' : 'meses'}</b> (${UI.nomeMes(UI.somaMes(UI.hoje(), n).slice(0, 7))}). Você ainda vai pagar <b>${moedaTxt(jurosQuitar(x))}</b> de juros.</p>`; };
+        f.addEventListener('input', sim); sim();
+        f.addEventListener('submit', async e => { e.preventDefault(); if (!v.validar()) return; const x = v.valores();
+          const dados = { nome: x.nome, tipo: x.tipo, credor: x.credor || null, saldo: V.valor(x.saldo), taxa: V.valor(x.taxa) || 0, parcela: V.valor(x.parcela) || 0, dia: x.dia ? +x.dia : null, obs: x.obs || null, ...(novo ? {} : { quitada: x.quitada }) };
+          if (await tratar(() => novo ? Dados.inserir('dividas', dados) : Dados.atualizar('dividas', d.id, dados), 'Dívida salva.')) fechar(); });
+        if (!novo) cx.querySelector('#ex').onclick = async () => { if (await confirmar('Excluir dívida', `Excluir "${esc(d.nome)}"?`, { ok: 'Excluir', perigo: true })) if (await tratar(() => Dados.excluir('dividas', d.id), 'Dívida excluída.')) fechar(); };
+      } });
+  }
+  function formBem(b = null) {
+    const novo = !b; b = b || { tipo: 'imovel' };
+    janela({ titulo: novo ? 'Novo bem' : 'Editar bem', corpo: `<form novalidate>
+      <div class="grade-2">${campo({ nome: 'nome', rotulo: 'Nome', obrig: true, max: 60, valor: b.nome, attrs: 'placeholder="Ex.: Apartamento, Moto CG 160"' })}${campo({ nome: 'tipo', rotulo: 'Tipo', tipo: 'select', obrig: true, valor: b.tipo, opcoes: Object.entries(TIPOS_BEM).map(([k, [t, e]]) => [k, `${e} ${t}`]) })}</div>
+      ${campo({ nome: 'valor', rotulo: 'Quanto vale hoje (R$)', obrig: true, valor: UI.valorEdit(b.valor), ajuda: 'Valor de venda estimado (para veículos, use a tabela FIPE).' })}
+      ${campo({ nome: 'obs', rotulo: 'Observação', tipo: 'textarea', max: 500, valor: b.obs || '' })}
+      <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="ex" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button>`}<button class="bt bt-pri">Salvar</button></div></form>`,
+      aoAbrir: (cx, fechar) => {
+        const f = cx.querySelector('form'), v = ligarForm(f, { valor: valorRegra() });
+        f.addEventListener('submit', async e => { e.preventDefault(); if (!v.validar()) return; const x = v.valores();
+          const dados = { nome: x.nome, tipo: x.tipo, valor: V.valor(x.valor), obs: x.obs || null };
+          if (await tratar(() => novo ? Dados.inserir('bens', dados) : Dados.atualizar('bens', b.id, dados), 'Bem salvo.')) fechar(); });
+        if (!novo) cx.querySelector('#ex').onclick = async () => { if (await confirmar('Excluir bem', `Excluir "${esc(b.nome)}"?`, { ok: 'Excluir', perigo: true })) if (await tratar(() => Dados.excluir('bens', b.id), 'Bem excluído.')) fechar(); };
       } });
   }
 
@@ -809,7 +1011,7 @@ const Telas = (() => {
     const box = $('#cad', c);
     const GRUPOS = { essencial: 'Essencial (50%)', estilo: 'Estilo de vida (30%)', futuro: 'Futuro (20%)' };
     if (abaCad === 'categorias') {
-      const lst = tipo => db.categorias.filter(k => k.tipo === tipo).sort((a, b) => (b.ativa - a.ativa) || a.nome.localeCompare(b.nome)).map(k => `<div class="item clicavel" data-cat="${k.id}" style="${k.ativa ? '' : 'opacity:.5'}"><span class="ic" style="background:${esc(k.cor)}22">${esc(k.icone || '•')}</span><span class="meio"><b>${esc(k.nome)}</b><small>${k.natureza === 'fixo' ? '🧱 Fixo · ' : '〰️ Variável · '}${k.grupo ? GRUPOS[k.grupo] : tipo === 'receita' ? 'Receita' : 'Sem grupo'}${k.ativa ? '' : ' · desativada'}</small></span><span class="dir sub peq">${db.lancamentos.filter(l => l.categoria_id === k.id).length} lanç.</span></div>`).join('');
+      const lst = tipo => db.categorias.filter(k => k.tipo === tipo).sort((a, b) => (b.ativa - a.ativa) || a.nome.localeCompare(b.nome)).map(k => `<div class="item clicavel" data-cat="${k.id}" style="${k.ativa ? '' : 'opacity:.5'}"><span class="ic" style="background:${esc(k.cor)}22">${esc(k.icone || '•')}</span><span class="meio"><b>${esc(k.nome)}</b><small>${tipo === 'despesa' ? NAT[k.natureza === 'fixo' ? 'fixo' : 'variavel'] + ' · ' : ''}${k.grupo ? GRUPOS[k.grupo] : tipo === 'receita' ? 'Receita' : 'Sem grupo'}${k.ativa ? '' : ' · desativada'}</small></span><span class="dir sub peq">${db.lancamentos.filter(l => l.categoria_id === k.id).length} lanç.</span></div>`).join('');
       box.innerHTML = `<button id="n-cat" hidden></button><div class="grade g-2"><div class="painel"><h3>Despesas</h3>${lst('despesa')}</div><div class="painel"><h3>Receitas</h3>${lst('receita')}</div></div>`;
       const form = (k = null) => {
         const novo = !k; k = k || { tipo: 'despesa', cor: '#5E6B75', icone: '📦', grupo: 'estilo', ativa: true };
@@ -817,13 +1019,15 @@ const Telas = (() => {
           ${campo({ nome: 'nome', rotulo: 'Nome', obrig: true, max: 40, valor: k.nome })}
           ${UI.seletorIcone(k.icone)}
           <div class="grade-2">${campo({ nome: 'tipo', rotulo: 'Tipo', tipo: 'select', valor: k.tipo, opcoes: [['despesa', 'Despesa'], ['receita', 'Receita']], attrs: novo ? '' : 'disabled' })}
-          ${campo({ nome: 'grupo', rotulo: 'Grupo (regra 50-30-20)', tipo: 'select', valor: k.grupo || '', opcoes: [['', '—'], ...Object.entries(GRUPOS)] })}</div>
+          ${campo({ nome: 'grupo', rotulo: 'Grupo (regra 50-30-20)', tipo: 'select', obrig: true, valor: k.grupo || '', opcoes: [['', 'Selecione o grupo…'], ...Object.entries(GRUPOS)] })}</div>
           ${campo({ nome: 'natureza', rotulo: 'Tipo de custo', tipo: 'select', obrig: true, ajuda: 'Vale para todos os lançamentos desta categoria.', valor: k.natureza || 'variavel', opcoes: [['fixo', 'Fixo — se repete todo mês (aluguel, escola, plano)'], ['variavel', 'Variável — muda conforme o uso (mercado, lazer)']] })}
           ${seletorCor(k.cor)}${novo ? '' : `<label class="check"><input type="checkbox" name="ativa" ${k.ativa ? 'checked' : ''}> <span>Categoria ativa</span></label>`}
           <div class="acoes">${novo ? '' : `<button type="button" class="bt bt-sec" id="ex" style="margin-right:auto;color:var(--coral)">${ic('lixo', 18)} Excluir</button>`}<button class="bt bt-pri">Salvar</button></div></form>`,
           aoAbrir: (cx, fechar) => {
             const f = cx.querySelector('form'); ligarCores(f); UI.ligarIcones(f);
-            const natVis = () => f.querySelector('[data-campo="natureza"]').classList.toggle('oculto', (f.tipo.value || k.tipo) !== 'despesa');
+            // receitas não têm grupo 50-30-20 nem tipo de custo
+            const natVis = () => { const desp = (f.tipo.value || k.tipo) === 'despesa';
+              ['natureza', 'grupo'].forEach(n => f.querySelector(`[data-campo="${n}"]`).classList.toggle('oculto', !desp)); f.grupo.required = desp; };
             f.tipo.addEventListener('change', natVis); natVis();
             const v = ligarForm(f, { nome: { valida: x => db.categorias.some(o => o.id !== k.id && o.tipo === (f.tipo.value || k.tipo) && o.nome.toLowerCase() === x.trim().toLowerCase()) ? 'Já existe uma categoria com esse nome.' : '' }, icone: { valida: x => [...x].length > 8 ? 'Escolha um único ícone.' : '' } });
             f.addEventListener('submit', async e => { e.preventDefault(); if (!v.validar()) return; const d = v.valores();
@@ -843,7 +1047,7 @@ const Telas = (() => {
         const novo = !f; f = f || {};
         janela({ titulo: novo ? 'Novo favorecido' : 'Editar favorecido', corpo: `<form novalidate>
           ${campo({ nome: 'nome', rotulo: 'Nome ou razão social', obrig: true, max: 120, valor: f.nome })}
-          ${campo({ nome: 'documento', rotulo: 'CPF ou CNPJ', valor: V.fmt.doc(f.documento), attrs: 'inputmode="numeric" placeholder="000.000.000-00 ou 00.000.000/0000-00"' })}
+          ${campo({ nome: 'documento', rotulo: 'CPF ou CNPJ', obrig: true, valor: V.fmt.doc(f.documento), attrs: 'inputmode="numeric" placeholder="000.000.000-00 ou 00.000.000/0000-00"' })}
           <div class="grade-2">${campo({ nome: 'email', rotulo: 'E-mail', tipo: 'email', max: 254, valor: f.email, attrs: 'inputmode="email"' })}${campo({ nome: 'telefone', rotulo: 'Telefone', valor: V.fmt.telefone(f.telefone), attrs: 'inputmode="tel" placeholder="(00) 0000-0000"' })}</div>
           ${campo({ nome: 'chave_pix', rotulo: 'Chave PIX', max: 77, valor: f.chave_pix, ajuda: 'CPF, CNPJ, e-mail, celular (+55…) ou chave aleatória.' })}
           ${campo({ nome: 'obs', rotulo: 'Observação', tipo: 'textarea', max: 500, valor: f.obs })}
@@ -888,7 +1092,7 @@ const Telas = (() => {
   function importar(c) {
     c.innerHTML = `<div class="grade g-12"><div class="painel"><h3>Importar extrato do banco</h3>
         <p class="peq">Baixe o extrato no site ou aplicativo do seu banco no formato <b>OFX</b> (também chamado “Money” ou “Quicken”) ou <b>CSV</b> e escolha o arquivo aqui. O arquivo é lido <b>só no seu aparelho</b>; nada é enviado antes de você confirmar.</p>
-        <form id="f-imp" novalidate>${campo({ nome: 'conta', rotulo: 'Para qual conta', tipo: 'select', obrig: true, opcoes: [['', 'Escolha…'], ...db.contas.filter(k => k.ativa).map(k => [k.id, k.nome])] })}
+        <form id="f-imp" novalidate>${campo({ nome: 'conta', rotulo: 'Para qual conta', tipo: 'select', obrig: true, opcoes: [['', 'Selecione a conta…'], ...ordenar(db.contas.filter(k => k.ativa)).map(k => [k.id, k.nome])] })}
         <label class="campo"><span>Arquivo (.ofx ou .csv, até 5 MB)</span><input type="file" name="arq" accept=".ofx,.csv,.txt,application/x-ofx,text/csv"></label></form>
         <p class="peq sub">Lançamentos já importados antes são reconhecidos e ignorados.</p></div>
       <div class="painel" id="prev">${vazio('Escolha a conta e o arquivo.')}</div></div>`;
@@ -954,7 +1158,7 @@ const Telas = (() => {
     $('#prev', c).innerHTML = `<h3>Prévia <small>${itens.length} no arquivo · ${novos.length} novos · ${itens.length - novos.length} já existentes</small></h3>
       <div class="rolagem" style="max-height:60vh"><table class="tabela"><thead><tr><th><input type="checkbox" id="todos" checked aria-label="Marcar todos"></th><th>Data</th><th>Descrição</th><th>Categoria</th><th class="r">Valor</th></tr></thead><tbody>
       ${itens.map((i, k) => `<tr style="${i.dup ? 'opacity:.45' : ''}"><td><input type="checkbox" data-k="${k}" ${i.dup ? '' : 'checked'} aria-label="Importar"></td><td class="num">${UI.dataBR(i.data)}</td><td>${esc(i.descricao)}${i.dup ? ' <span class="etiqueta">já existe</span>' : ''}</td>
-        <td><select class="entrada" data-cat="${k}" style="min-height:34px;padding:4px 8px">${opcoesCategorias(i.valor >= 0 ? 'receita' : 'despesa').map(([v, t]) => `<option value="${v}" ${v === i.categoria_id ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></td>
+        <td><select class="entrada" data-cat="${k}" style="min-height:34px;padding:4px 8px">${opcoesCategorias(i.valor >= 0 ? 'receita' : 'despesa', null, 'Sem categoria').map(([v, t]) => `<option value="${v}" ${v === i.categoria_id ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></td>
         <td class="r num ${i.valor >= 0 ? 'pos' : 'neg'}">${moeda(i.valor)}</td></tr>`).join('')}</tbody></table></div>
       <div class="acoes"><button class="bt bt-pri" id="conf">Importar selecionados</button></div>`;
     $('#todos', c).onchange = e => $$('[data-k]', c).forEach(x => (x.checked = e.target.checked));
@@ -1023,7 +1227,7 @@ const Telas = (() => {
     if (abaPerfil === 'dados') {
       box.innerHTML = `<div class="painel"><form id="f-pf" novalidate>
         ${campo({ nome: 'nome', rotulo: 'Nome completo', obrig: true, max: 120, valor: p.nome })}
-        <div class="grade-2">${campo({ nome: 'cpf', rotulo: 'CPF', valor: V.fmt.cpf(p.cpf), attrs: 'readonly disabled', ajuda: 'O CPF identifica sua conta e não pode ser alterado.' })}${campo({ nome: 'nascimento', rotulo: 'Nascimento', tipo: 'date', obrig: true, valor: p.nascimento, attrs: `max="${UI.hoje()}"` })}</div>
+        <div class="grade-2">${campo({ nome: 'cpf', rotulo: 'CPF (seu login)', obrig: true, valor: V.fmt.cpf(p.cpf), attrs: 'readonly disabled', ajuda: '🔒 O CPF é o seu login de acesso e não pode ser alterado.' })}${campo({ nome: 'nascimento', rotulo: 'Nascimento', tipo: 'date', obrig: true, valor: p.nascimento, attrs: `max="${UI.hoje()}"` })}</div>
         <div class="grade-2">${campo({ nome: 'email', rotulo: 'E-mail', tipo: 'email', obrig: true, max: 254, valor: p.email })}${campo({ nome: 'telefone', rotulo: 'Celular', obrig: true, valor: V.fmt.telefone(p.telefone), attrs: 'inputmode="tel"' })}</div>
         <p class="peq sub">Cliente desde ${UI.dataBR(p.criado_em)}.</p><div class="acoes"><button class="bt bt-pri">Salvar alterações</button></div></form></div>`;
       const f = $('#f-pf', box);
@@ -1033,26 +1237,32 @@ const Telas = (() => {
         await ocupado(f.querySelector('button'), () => tratar(() => Dados.salvarPerfil({ nome: d.nome, email: d.email.toLowerCase(), telefone: V.dig(d.telefone), nascimento: d.nascimento }), 'Dados atualizados.')); };
     } else if (abaPerfil === 'plano') {
       const ate = p.acesso_ate, dias = ate ? Math.round((UI.paraData(ate) - UI.paraData(UI.hoje())) / 864e5) : null;
-      box.innerHTML = `<div class="painel" style="margin-bottom:16px"><h3>💎 Plano Prumo</h3>
-          <div class="grade g-2"><div><div class="peq sub">Situação</div><b style="font-size:18px">${p.status === 'ativo' ? '<span class="etiqueta verde">Ativo</span>' : esc(p.status)}</b></div>
-          <div><div class="peq sub">Válido até</div><b style="font-size:18px">${ate ? UI.dataBR(ate) + ` <small class="sub">(${dias} dias)</small>` : 'Vitalício ♾️'}</b></div></div>
-          ${ate ? `<div class="barra" style="margin:14px 0 4px"><i style="width:${Math.max(3, Math.min(100, dias / 365 * 100))}%"></i></div>` : ''}
-          <p class="peq sub">Origem do acesso: ${p.origem === 'codigo' ? 'código de convite' : p.origem === 'admin' ? 'administrador' : 'pagamento PIX'}.</p>
-          ${ate ? `<div class="acoes" style="justify-content:flex-start"><button class="bt bt-ouro" id="renovar">Renovar com PIX</button></div>` : ''}</div>
-        <div class="painel"><h3>🎟️ Tenho um código de acesso</h3><form id="f-cod2" novalidate>${campo({ nome: 'codigo', rotulo: 'Código', obrig: true, attrs: 'autocomplete="off" placeholder="XXXX-XXXX-XXXX"' })}<div class="acoes"><button class="bt bt-sec">Usar código</button></div></form></div>`;
-      const rn = $('#renovar', box);
-      if (rn) rn.onclick = () => ocupado(rn, async () => {
-        try { await Dados.renovar(); const s = await Dados.situacao(); const pg = s.pagamento, px = s.pix || {};
-          if (!pg || !px.chave) return aviso('O PIX ainda não foi configurado pelo administrador.', 'erro');
-          const cc = Pix.copiaECola({ chave: px.chave, nome: px.recebedor, cidade: px.cidade, valor: pg.valor, txid: pg.txid });
-          janela({ titulo: 'Renovar acesso', corpo: `<div class="pix-caixa"><div class="pix-qr">${Pix.qrSvg(cc, 180)}</div><div><div class="num" style="font:800 28px var(--fonte-tit)">${esc(moedaTxt(pg.valor))}</div><p class="peq sub">Mais ${pg.meses || '∞'} meses somados à sua validade atual. Identificador <b>${esc(pg.txid)}</b>.</p>
-            <button class="bt bt-sec" id="cp">${ic('copiar', 18)} Copiar código PIX</button></div></div>${pg.status === 'aguardando' ? '<div class="acoes"><button class="bt bt-pri" id="pg">Já paguei</button></div>' : '<p class="dica" style="margin-top:12px">Pagamento informado. Aguardando confirmação.</p>'}`,
-            aoAbrir: (cx, fechar) => { cx.querySelector('#cp').onclick = () => navigator.clipboard.writeText(cc).then(() => aviso('Código PIX copiado!', 'ok'));
-              const b = cx.querySelector('#pg'); if (b) b.onclick = async () => { await Dados.informarPagamento(''); aviso('Obrigado! Vamos conferir.', 'ok'); fechar(); }; } });
-        } catch (e) { aviso(e.message, 'erro'); }
-      });
-      const fc = $('#f-cod2', box), vc = ligarForm(fc, { codigo: { mascara: x => x.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12).replace(/(.{4})(?=.)/g, '$1-'), valida: x => /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(x) ? '' : 'O código tem 12 letras e números.' } });
-      fc.onsubmit = async e => { e.preventDefault(); if (!vc.validar()) return; await ocupado(fc.querySelector('button'), async () => { const r = await Dados.usarCodigo(fc.codigo.value); if (!r.ok) return vc.erro('codigo', r.erro); UI.confete(); aviso('Código aplicado! Validade estendida.', 'ok'); await Dados.carregar(); A.redesenhar(); }); };
+      const origem = p.origem === 'codigo' ? 'Cortesia (código de convite)' : p.origem === 'admin' ? 'Liberado pela administração' : 'Pagamento por PIX';
+      box.innerHTML = `<div class="painel plano-card" style="margin-bottom:16px"><div class="plano-topo"><span class="plano-selo">💎</span><div><b>Plano Prumo</b><small>${esc(origem)}</small></div>
+          <span class="etiqueta ${p.status === 'ativo' && (!ate || dias >= 0) ? 'verde' : 'coral'}">${p.status === 'ativo' && (!ate || dias >= 0) ? 'Ativo' : 'Vencido'}</span></div>
+          <div class="grade g-2" style="margin-top:14px"><div><div class="peq sub">Válido até</div><b class="val-medio">${ate ? UI.dataBR(ate) : 'Vitalício ♾️'}</b></div>
+          <div><div class="peq sub">Tempo restante</div><b class="val-medio">${ate ? (dias >= 0 ? `${dias} dia(s)` : 'vencido') : 'sem prazo'}</b></div></div>
+          ${ate ? `<div class="barra" style="margin:14px 0 0"><i style="width:${Math.max(3, Math.min(100, dias / 365 * 100))}%"></i></div>` : ''}</div>
+        <div id="cobranca"></div>
+        <div class="painel"><h3>🤝 Renovar ou mudar de plano</h3>
+          <p class="peq" style="margin-top:0">Para renovar, mudar de plano ou combinar um valor, fale com a administração do Prumo. O administrador ajusta o seu plano e o valor — inclusive com desconto — e a cobrança aparece aqui, nesta tela, com o PIX pronto para pagar.</p>
+          <div class="acoes" style="justify-content:flex-start" id="contato-adm"><span class="sub peq">Carregando contato…</span></div></div>`;
+      Dados.situacao().then(s => {
+        const pg = s?.pagamento, px = s?.pix || {};
+        const zap = px.whatsapp ? `https://wa.me/55${V.dig(px.whatsapp)}?text=${encodeURIComponent(`Olá! Sou ${p.nome} (CPF ${V.fmt.cpfOculto(p.cpf)}) e quero falar sobre o meu plano do Prumo.`)}` : '';
+        $('#contato-adm', box).innerHTML = (zap ? `<a class="bt bt-zap" target="_blank" rel="noopener noreferrer" href="${esc(zap)}">💬 Falar com o administrador</a>` : '')
+          + `<a class="bt bt-sec" href="mailto:administracao@vixsulempreendimentos.com.br?subject=${encodeURIComponent('Plano do Prumo')}">✉️ Enviar e-mail</a>`;
+        if (!pg) return;
+        const cc = px.chave ? Pix.copiaECola({ chave: px.chave, nome: px.recebedor, cidade: px.cidade, valor: pg.valor, txid: pg.txid }) : '';
+        $('#cobranca', box).innerHTML = `<div class="painel cobranca" style="margin-bottom:16px"><h3>🧾 Cobrança em aberto ${pg.status === 'informado' ? '<span class="etiqueta azul">pagamento informado</span>' : '<span class="etiqueta ouro">aguardando pagamento</span>'}</h3>
+          ${cc ? `<div class="pix-caixa"><div class="pix-qr">${Pix.qrSvg(cc, 170)}</div><div><div class="num val-grande">${esc(moedaTxt(pg.valor))}</div>
+            <p class="peq sub">${pg.meses ? `Mais ${pg.meses} ${pg.meses === 1 ? 'mês' : 'meses'} de acesso` : 'Acesso vitalício'} · identificador <b>${esc(pg.txid)}</b>${pg.obs_admin ? `<br>${esc(pg.obs_admin)}` : ''}</p>
+            <button class="bt bt-sec" id="cp-pix">${ic('copiar', 18)} Copiar código PIX</button></div></div>
+            ${pg.status === 'aguardando' ? '<div class="acoes"><button class="bt bt-pri" id="ja-paguei">Já paguei</button></div>' : '<p class="dica" style="margin-top:12px">Recebemos seu aviso. Assim que o PIX for conferido, a validade é atualizada.</p>'}`
+          : '<p class="peq sub">O PIX ainda não foi configurado. Fale com o administrador.</p>'}</div>`;
+        const cp = $('#cp-pix', box); if (cp) cp.onclick = () => navigator.clipboard.writeText(cc).then(() => aviso('Código PIX copiado! Cole no aplicativo do seu banco.', 'ok'));
+        const jp = $('#ja-paguei', box); if (jp) jp.onclick = () => ocupado(jp, async () => { await Dados.informarPagamento(''); aviso('Obrigado! Vamos conferir o pagamento.', 'ok'); A.redesenhar(); });
+      }).catch(() => { $('#contato-adm', box).innerHTML = `<a class="bt bt-sec" href="mailto:administracao@vixsulempreendimentos.com.br">✉️ Enviar e-mail</a>`; });
     } else if (abaPerfil === 'pref') {
       box.innerHTML = `<div class="painel"><form id="f-pr" novalidate>
         ${campo({ nome: 'tema', rotulo: 'Aparência', tipo: 'select', valor: pr.tema || '', opcoes: [['', 'Igual ao aparelho'], ['claro', 'Clara'], ['escuro', 'Escura']] })}
@@ -1192,25 +1402,39 @@ const Telas = (() => {
               <span class="dir"><button class="bt bt-sec bt-peq" data-u="${u.id}">Gerenciar</button></span></div>`; }).join('') || vazio('Ninguém encontrado.');
           $$('[data-u]', box).forEach(bt => bt.onclick = () => gerenciar(lista.find(u => u.id === bt.dataset.u)));
         };
-        const gerenciar = u => janela({ titulo: u.nome, corpo: `<p class="peq sub">Situação: ${etq(ST_US[u.status] || [u.status, ''])} ${u.acesso_ate ? 'válido até ' + UI.dataBR(u.acesso_ate) : ''}</p>
-            <form novalidate>${campo({ nome: 'meses', rotulo: 'Dar mais tempo de acesso', obrig: true, tipo: 'select', valor: '1', opcoes: [['1', '+1 mês'], ['3', '+3 meses'], ['6', '+6 meses'], ['12', '+12 meses'], ['0', 'Tornar vitalício']] })}
-            <div class="acoes"><button type="button" class="bt bt-sec" id="bl" style="margin-right:auto;color:var(--coral)">${u.status === 'bloqueado' ? 'Desbloquear' : 'Bloquear'}</button><button class="bt bt-pri">Liberar tempo</button></div></form>`,
-          aoAbrir: (cx, fechar) => { const f = cx.querySelector('form');
+        const MESES_OP = [['1', '1 mês'], ['3', '3 meses'], ['6', '6 meses'], ['12', '12 meses'], ['24', '24 meses'], ['0', 'Vitalício']];
+        const gerenciar = async u => { const cfgV = (await Dados.adm.resumo().catch(() => ({}))).config || {}, base = Number(cfgV.preco) || 0;
+          janela({ titulo: u.nome, largo: true, corpo: `<p class="peq sub" style="margin-top:0">Situação: ${etq(ST_US[u.status] || [u.status, ''])} ${u.acesso_ate ? 'válido até ' + UI.dataBR(u.acesso_ate) : u.status === 'ativo' ? 'vitalício' : ''} · CPF ${esc(V.fmt.cpfOculto(u.cpf || ''))}</p>
+            <div class="painel" style="margin-bottom:12px"><h3>🧾 Cobrar este cliente <small>com desconto, se quiser</small></h3>
+            <form id="f-cobrar" novalidate><div class="grade-3">${campo({ nome: 'cheio', rotulo: 'Preço de tabela (R$)', valor: UI.valorEdit(base), attrs: 'readonly', opcional: false })}
+              ${campo({ nome: 'desc', rotulo: 'Desconto (%)', valor: '0', opcional: false })}${campo({ nome: 'valor', rotulo: 'Valor a pagar (R$)', obrig: true, valor: UI.valorEdit(base) })}</div>
+              <div class="grade-2">${campo({ nome: 'meses', rotulo: 'O pagamento libera', tipo: 'select', obrig: true, valor: String(cfgV.meses ?? 12), opcoes: MESES_OP })}${campo({ nome: 'obs', rotulo: 'Recado para o cliente', max: 200, attrs: 'placeholder="Ex.: desconto de cliente fiel"' })}</div>
+              <p class="peq sub">A cobrança aparece para o cliente em <b>Meus dados e segurança → Meu plano</b>, com o PIX pronto. Quando o PIX chegar, confirme em “Pagamentos”.</p>
+              <div class="acoes"><button class="bt bt-ouro">Gerar cobrança</button></div></form></div>
+            <div class="painel"><h3>🎁 Liberar sem cobrar</h3><form id="f-liberar" novalidate>${campo({ nome: 'meses', rotulo: 'Dar mais tempo de acesso', obrig: true, tipo: 'select', valor: '1', opcoes: [['1', '+1 mês'], ['3', '+3 meses'], ['6', '+6 meses'], ['12', '+12 meses'], ['0', 'Tornar vitalício']] })}
+            <div class="acoes"><button type="button" class="bt bt-sec" id="bl" style="margin-right:auto;color:var(--coral)">${u.status === 'bloqueado' ? 'Desbloquear' : 'Bloquear'}</button><button class="bt bt-pri">Liberar tempo</button></div></form></div>`,
+          aoAbrir: (cx, fechar) => { const f = cx.querySelector('#f-liberar'), fc = cx.querySelector('#f-cobrar');
             const agir = async (acao, meses = 0) => { const r = await Dados.adm.acaoUsuario(u.id, acao, meses); if (r && r.ok === false) return aviso(r.erro, 'erro'); aviso('Feito!', 'ok'); fechar(); recarregar(); };
             f.onsubmit = e => { e.preventDefault(); ocupado(f.querySelector('.bt-pri'), () => agir('estender', +f.meses.value)); };
+            const vc = ligarForm(fc, { desc: { valida: x => { const n = V.valor(x); return isNaN(n) || n < 0 || n >= 100 ? 'De 0 a 99%.' : ''; } }, valor: valorRegra(1) });
+            // desconto ⇄ valor: mudar um recalcula o outro
+            fc.desc.addEventListener('input', () => { const d = V.valor(fc.desc.value || '0'); if (!isNaN(d) && base) fc.valor.value = UI.valorEdit(r2(base * (1 - Math.min(99, d) / 100))); });
+            fc.valor.addEventListener('input', () => { const v = V.valor(fc.valor.value); if (!isNaN(v) && base) fc.desc.value = String(Math.max(0, Math.round((1 - v / base) * 1000) / 10)).replace('.', ','); });
+            fc.onsubmit = e => { e.preventDefault(); if (!vc.validar()) return;
+              ocupado(fc.querySelector('.bt-ouro'), async () => { const r = await Dados.adm.cobrar(u.id, V.valor(fc.valor.value), +fc.meses.value, fc.obs.value.trim()); if (r && r.ok === false) return aviso(r.erro, 'erro'); aviso('Cobrança gerada! O cliente já vê o PIX no plano dele.', 'ok'); fechar(); recarregar(); }); };
             cx.querySelector('#bl').onclick = async () => { const bloq = u.status !== 'bloqueado';
               if (bloq && !await confirmar('Bloquear usuário', `Bloquear <b>${esc(u.nome)}</b>? A pessoa não conseguirá entrar até ser desbloqueada.`, { ok: 'Bloquear', perigo: true })) return;
-              agir(bloq ? 'bloquear' : 'desbloquear'); }; } });
+              agir(bloq ? 'bloquear' : 'desbloquear'); }; } }); };
         $('#bu', box).oninput = e => { busca = e.target.value; desenhar(); };
         desenhar();
       } else if (abaAdm === 'venda') {
         const v = (await Dados.adm.resumo()).config || {};
         box.innerHTML = `<div class="grade g-2"><div class="painel"><h3>💲 Preço e recebimento</h3><form id="f-venda" novalidate>
-            <div class="grade-2">${campo({ nome: 'preco', rotulo: 'Preço do acesso', obrig: true, valor: V.mascaras.dinheiro(Number(v.preco || 0).toFixed(2)), attrs: 'inputmode="numeric"' })}
+            <div class="grade-2">${campo({ nome: 'preco', rotulo: 'Preço do acesso (R$)', obrig: true, valor: V.mascaras.dinheiro(Number(v.preco || 0).toFixed(2)), attrs: 'inputmode="numeric"' })}
             ${campo({ nome: 'meses', rotulo: 'O pagamento libera', obrig: true, tipo: 'select', valor: String(v.meses ?? 12), opcoes: [['1', '1 mês'], ['3', '3 meses'], ['6', '6 meses'], ['12', '12 meses'], ['24', '24 meses'], ['0', 'Acesso vitalício']] })}</div>
             ${campo({ nome: 'chave_pix', rotulo: 'Sua chave PIX', obrig: true, valor: v.chave_pix || '', ajuda: 'CPF, CNPJ, e-mail, celular ou chave aleatória.' })}
             <div class="grade-2">${campo({ nome: 'recebedor', rotulo: 'Nome de quem recebe', obrig: true, max: 25, valor: v.recebedor || '', ajuda: 'Como está no banco (até 25 letras).' })}${campo({ nome: 'cidade', rotulo: 'Cidade', obrig: true, max: 15, valor: v.cidade || '' })}</div>
-            ${campo({ nome: 'whatsapp', rotulo: 'WhatsApp para suporte', valor: v.whatsapp ? V.fmt.telefone(v.whatsapp) : '', attrs: 'inputmode="tel"' })}
+            ${campo({ nome: 'whatsapp', rotulo: 'WhatsApp da administração', obrig: true, ajuda: 'Os clientes usam este número para falar sobre o plano.', valor: v.whatsapp ? V.fmt.telefone(v.whatsapp) : '', attrs: 'inputmode="tel"' })}
             <label class="check"><input type="checkbox" name="aberto" ${v.aberto ? 'checked' : ''}> <span>Vendas abertas (novas pessoas podem se cadastrar pagando)</span></label>
             <div class="acoes"><button class="bt bt-pri">Salvar</button></div></form></div>
           <div class="painel"><h3>👀 Como o cliente vai ver</h3><div id="prev-pix"></div><p class="dica" style="margin-top:12px">Faça um teste: pague R$ 0,01 para essa chave com o QR abaixo (usando um valor de teste) e veja se o nome do recebedor aparece certinho no seu banco.</p></div></div>`;
@@ -1236,5 +1460,5 @@ const Telas = (() => {
     } catch (e) { box.innerHTML = `<div class="painel">${vazio('Não foi possível carregar.', esc(e.message || String(e)))}</div>`; }
   }
 
-  return { painel, pagar, receber, contas, orcamentos, metas, relatorios, cadastros, importar, simuladores, perfil, formLancamento, novaDespesa, novaReceita, formTransferencia, admin };
+  return { painel, pagar, receber, contas, orcamentos, metas, patrimonio, novoPatrimonio, relatorios, cadastros, importar, simuladores, perfil, formLancamento, novaDespesa, novaReceita, formTransferencia, admin, estenderRecorrencias };
 })();

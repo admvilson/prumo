@@ -1,3 +1,4 @@
+/*! Prumo — © 2026 Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20). Todos os direitos reservados. Software proprietário: proibida a cópia, modificação ou distribuição sem autorização escrita. */
 /* Prumo — configuração do banco de dados.
    A chave abaixo é a chave PÚBLICA (anon / publishable) do Supabase: ela pode ficar no site,
    porque quem protege os dados são as regras de acesso do banco (cada um só vê o que é seu).

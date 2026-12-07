@@ -1,3 +1,4 @@
+/*! Prumo — © 2026 Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20). Todos os direitos reservados. Software proprietário: proibida a cópia, modificação ou distribuição sem autorização escrita. */
 /* Prumo — validações e máscaras (as mesmas regras também estão no banco) */
 'use strict';
 const V = (() => {
@@ -132,6 +133,14 @@ const V = (() => {
       const [i, c] = n.split('.');
       return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + c;
     },
+    // dinheiro que pode ser negativo (saldo de conta): "-1.250,00"
+    dinheiroSinal: v => { const neg = /^\s*-/.test(String(v)); const m = mascaras.dinheiro(v); return neg ? '-' + m : m; },
+    // porcentagem com até 2 casas: "0,95" / "12,5"
+    pct: v => { let s = String(v).replace(/\./g, ',').replace(/[^\d,]/g, ''); const i = s.indexOf(','); if (i >= 0) s = s.slice(0, i + 1) + s.slice(i + 1).replace(/,/g, '').slice(0, 2); return s.replace(/^0+(?=\d)/, '').slice(0, 6); },
+    inteiro: (v, max = 3) => dig(v).slice(0, max),
+    dia: v => { const d = dig(v).slice(0, 2); return +d > 31 ? '31' : d; },
+    email: v => String(v).replace(/\s/g, '').toLowerCase().slice(0, 254),
+    convite: v => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12).replace(/(.{4})(?=.)/g, '$1-'),
     codigo: v => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16).replace(/(.{4})(?=.)/g, '$1-'),
   };
 
