@@ -1,6 +1,6 @@
 /*! Prumo — © 2026 Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20). Todos os direitos reservados. Software proprietário: proibida a cópia, modificação ou distribuição sem autorização escrita. */
 /* Prumo — idiomas. O aplicativo é escrito em português; em inglês ou espanhol, cada texto que aparece na tela é trocado pela tradução
-   do dicionário abaixo (linhas "português|inglês|espanhol"). Valores continuam em reais (R$) e datas no formato dia/mês/ano. */
+   do dicionário abaixo (linhas "português|inglês|espanhol"). Valores continuam em reais (R$); números e datas seguem o costume do idioma (UI.LOCAL: em inglês, mês/dia/ano). Os Termos têm tradução própria em termos-idioma.js. */
 (function () {
   'use strict';
   const OPCOES = [['pt', 'Português (Brasil)', '🇧🇷'], ['en', 'English', '🇺🇸'], ['es', 'Español', '🇪🇸']];
@@ -665,6 +665,343 @@ Demonstração|Demo|Demostración
 Administrador|Administrator|Administrador
 Sim|Yes|Sí
 Não|No|No
+Os avisos estão bloqueados no navegador: libere no cadeado ao lado do endereço.|Notifications are blocked in the browser: allow them in the padlock next to the address.|Los avisos están bloqueados en el navegador: permítalos en el candado junto a la dirección.
+Desligar lembretes|Turn off reminders|Desactivar recordatorios
+Enviar um aviso de teste|Send a test notification|Enviar un aviso de prueba
+Digite seu PIN para continuar|Enter your PIN to continue|Ingrese su PIN para continuar
+Desbloquear|Unlock|Desbloquear
+Esqueci o PIN — entrar com a senha|Forgot my PIN — sign in with password|Olvidé el PIN — entrar con la contraseña
+neste aparelho|on this device|en este dispositivo
+Ligado|On|Activado
+Desligado|Off|Desactivado
+Parar de usar a digital|Stop using fingerprint|Dejar de usar la huella
+Trocar PIN|Change PIN|Cambiar PIN
+Desligar bloqueio|Turn off lock|Desactivar bloqueo
+Escolha de 4 a 6 números. Não use a data de nascimento nem números em sequência.|Choose 4 to 6 digits. Don't use your birth date or sequential numbers.|Elija de 4 a 6 números. No use la fecha de nacimiento ni números en secuencia.
+Salvar PIN|Save PIN|Guardar PIN
+🚀 Primeiros passos|🚀 First steps|🚀 Primeros pasos
+A conta da família funciona quando o aplicativo está ligado ao banco de dados na nuvem.|The family account works when the app is connected to the cloud database.|La cuenta familiar funciona cuando la aplicación está conectada a la base de datos en la nube.
+Recurso ainda não disponível. Tente mais tarde.|Feature not available yet. Try again later.|Función aún no disponible. Intente más tarde.
+Gere um convite|Create an invitation|Genere una invitación
+Toque em “Convidar alguém” e envie o código para a pessoa (vale por 48 horas).|Tap “Invite someone” and send the code to the person (valid for 48 hours).|Toque en “Invitar a alguien” y envíe el código a la persona (vale 48 horas).
+A pessoa entra com o código|The person joins with the code|La persona entra con el código
+Ela abre o Prumo dela, vai em Minha conta → Meus dados e segurança → Família e digita o código.|They open their Prumo, go to My account → My data and security → Family and type the code.|Abre su Prumo, va a Mi cuenta → Mis datos y seguridad → Familia e ingresa el código.
+Vocês usam as mesmas finanças|You share the same finances|Comparten las mismas finanzas
+Contas, cartões, lançamentos, metas e orçamentos ficam iguais para todos. Cada um continua com seu login, senha e plano de acesso usa o seu.|Accounts, cards, entries, goals and budgets are the same for everyone. Each person keeps their own login and password; access uses your plan.|Cuentas, tarjetas, movimientos, metas y presupuestos son iguales para todos. Cada uno mantiene su usuario y contraseña; el acceso usa su plan.
+👨‍👩‍👧 Você está na família de|👨‍👩‍👧 You are in the family of|👨‍👩‍👧 Usted está en la familia de
+Você vê e lança nas finanças da família. As suas finanças de antes continuam guardadas e voltam se você sair.|You see and record the family's finances. Your previous finances stay saved and come back if you leave.|Usted ve y registra las finanzas de la familia. Sus finanzas anteriores quedan guardadas y vuelven si sale.
+Sair da família|Leave family|Salir de la familia
+👨‍👩‍👧 Conta da família|👨‍👩‍👧 Family account|👨‍👩‍👧 Cuenta familiar
+Divida as finanças da casa com quem mora com você (até 4 pessoas). Todos lançam e veem as mesmas contas, cada um com o próprio login.|Share household finances with the people you live with (up to 4 people). Everyone records and sees the same accounts, each with their own login.|Comparta las finanzas de la casa con quien vive con usted (hasta 4 personas). Todos registran y ven las mismas cuentas, cada uno con su propio usuario.
+Remover|Remove|Quitar
+Recebeu um convite?|Got an invitation?|¿Recibió una invitación?
+Ao entrar, você passa a usar as finanças de quem convidou. As suas ficam guardadas e voltam se você sair.|When you join, you start using the finances of whoever invited you. Yours stay saved and come back if you leave.|Al entrar, pasa a usar las finanzas de quien le invitó. Las suyas quedan guardadas y vuelven si sale.
+Entrar na família|Join family|Entrar a la familia
+Código do convite (vale 48 horas)|Invitation code (valid 48 hours)|Código de invitación (vale 48 horas)
+Convidar alguém|Invite someone|Invitar a alguien
+Família|Family|Familia
+💬 Enviar pelo WhatsApp|💬 Send via WhatsApp|💬 Enviar por WhatsApp
+Gerando o PIX…|Generating PIX…|Generando el PIX…
+Pague pelo aplicativo do seu banco.|Pay using your bank's app.|Pague con la aplicación de su banco.
+A liberação é automática|Access is released automatically|La liberación es automática
+Aguardando o pagamento…|Waiting for payment…|Esperando el pago…
+venceu|overdue|vencida
+💰 Conta a receber|💰 Amount to receive|💰 Cuenta por cobrar
+🔔 Conta a pagar|🔔 Bill to pay|🔔 Cuenta por pagar
+Este aparelho ou navegador não permite avisos. No iPhone, instale o Prumo na tela inicial (Safari → Compartilhar → Adicionar à Tela de Início).|This device or browser doesn't allow notifications. On iPhone, install Prumo on the home screen (Safari → Share → Add to Home Screen).|Este dispositivo o navegador no permite avisos. En iPhone, instale Prumo en la pantalla de inicio (Safari → Compartir → Agregar a inicio).
+Os avisos estão bloqueados neste aparelho. Libere em: cadeado ao lado do endereço → Notificações → Permitir.|Notifications are blocked on this device. Allow them in: padlock next to the address → Notifications → Allow.|Los avisos están bloqueados en este dispositivo. Permítalos en: candado junto a la dirección → Notificaciones → Permitir.
+Pronto! Você vai receber aqui os avisos das contas a vencer.|Done! You'll get reminders of upcoming bills here.|¡Listo! Recibirá aquí los avisos de las cuentas por vencer.
+Avisar com antecedência de|Remind me in advance by|Avisar con anticipación de
+No dia do vencimento|On the due date|El día del vencimiento
+1 dia antes|1 day before|1 día antes
+2 dias antes|2 days before|2 días antes
+3 dias antes|3 days before|3 días antes
+5 dias antes|5 days before|5 días antes
+Lembretes ligados neste aparelho.|Reminders turned on for this device.|Recordatorios activados en este dispositivo.
+Lembretes desligados.|Reminders turned off.|Recordatorios desactivados.
+Assim chegam os seus lembretes de contas. 👍|This is how your bill reminders will arrive. 👍|Así llegarán sus recordatorios de cuentas. 👍
+🔔 Lembretes de contas|🔔 Bill reminders|🔔 Recordatorios de cuentas
+Ligar lembretes|Turn on reminders|Activar recordatorios
+Aplicativo bloqueado|App locked|Aplicación bloqueada
+Não foi possível usar a digital agora. Digite o PIN.|Couldn't use fingerprint now. Enter your PIN.|No fue posible usar la huella ahora. Ingrese el PIN.
+ou a sua digital/rosto|or your fingerprint/face|o su huella/rostro
+O Prumo deixa de pedir PIN neste aparelho. Continuar?|Prumo will stop asking for a PIN on this device. Continue?|Prumo dejará de pedir PIN en este dispositivo. ¿Continuar?
+Bloqueio desligado.|Lock turned off.|Bloqueo desactivado.
+Digital/rosto cadastrada neste aparelho.|Fingerprint/face registered on this device.|Huella/rostro registrado en este dispositivo.
+Não foi possível cadastrar a digital agora.|Couldn't register fingerprint now.|No fue posible registrar la huella ahora.
+PIN de bloqueio|Lock PIN|PIN de bloqueo
+Repita o PIN|Repeat the PIN|Repita el PIN
+Os PINs não são iguais.|The PINs don't match.|Los PIN no coinciden.
+Bloqueio por PIN ligado neste aparelho|PIN lock on for this device|Bloqueo por PIN activado en este dispositivo
+PIN salvo. O Prumo vai pedir o PIN ao abrir.|PIN saved. Prumo will ask for it when opening.|PIN guardado. Prumo pedirá el PIN al abrir.
+🔒 Bloqueio do aplicativo|🔒 App lock|🔒 Bloqueo de la aplicación
+Ligar bloqueio por PIN|Turn on PIN lock|Activar bloqueo por PIN
+Usar a digital ou o rosto|Use fingerprint or face|Usar huella o rostro
+PIN errado.|Wrong PIN.|PIN incorrecto.
+Cadastre sua conta do banco e o saldo de hoje|Add your bank account and today's balance|Registre su cuenta bancaria y el saldo de hoy
+Lance sua renda (salário ou outra entrada)|Record your income (salary or other)|Registre sus ingresos (salario u otro)
+Lance as contas do mês (aluguel, luz, internet…)|Record this month's bills (rent, power, internet…)|Registre las cuentas del mes (alquiler, luz, internet…)
+Defina um limite de gasto (orçamento)|Set a spending limit (budget)|Defina un límite de gasto (presupuesto)
+Crie uma meta (reserva de emergência, viagem…)|Create a goal (emergency fund, trip…)|Cree una meta (fondo de emergencia, viaje…)
+Ligue os lembretes de contas a vencer|Turn on reminders for upcoming bills|Active los recordatorios de cuentas por vencer
+⚠️ Orçamento estourado|⚠️ Budget exceeded|⚠️ Presupuesto superado
+Você deixa de ver as finanças da família e volta para as suas. Continuar?|You'll stop seeing the family's finances and go back to yours. Continue?|Dejará de ver las finanzas de la familia y volverá a las suyas. ¿Continuar?
+Você saiu da família.|You left the family.|Salió de la familia.
+Mensagem copiada.|Message copied.|Mensaje copiado.
+Remover da família|Remove from family|Quitar de la familia
+Essa pessoa deixa de ver as finanças da família. Continuar?|This person will stop seeing the family's finances. Continue?|Esta persona dejará de ver las finanzas de la familia. ¿Continuar?
+Pessoa removida.|Person removed.|Persona quitada.
+Você vai passar a ver e lançar nas finanças de quem convidou. Continuar?|You'll start seeing and recording the finances of whoever invited you. Continue?|Pasará a ver y registrar las finanzas de quien le invitó. ¿Continuar?
+Não foi possível gerar o PIX agora.|Couldn't generate the PIX now.|No fue posible generar el PIX ahora.
+🔎 Em outros meses|🔎 In other months|🔎 En otros meses
+Mostrando os 80 mais recentes. Refine a busca para ver outros.|Showing the 80 most recent. Refine the search to see others.|Mostrando los 80 más recientes. Refine la búsqueda para ver otros.
+✂️ Dividir em várias categorias|✂️ Split across categories|✂️ Dividir en varias categorías
+Parte de uma compra dividida em|Part of a purchase split into|Parte de una compra dividida en
+Divida o valor total entre as categorias|Split the total amount among the categories|Divida el valor total entre las categorías
+Informe primeiro o valor total lá em cima.|Enter the total amount at the top first.|Ingrese primero el valor total arriba.
+✅ Valor todo distribuído.|✅ Full amount distributed.|✅ Valor total distribuido.
+✕ Cancelar a divisão|✕ Cancel split|✕ Cancelar la división
++ Outra parte|+ Another part|+ Otra parte
+Escolha a categoria e o valor de cada parte (ou tire a parte vazia).|Choose the category and amount of each part (or remove the empty part).|Elija la categoría y el valor de cada parte (o quite la parte vacía).
+Este lançamento é uma parte de uma compra dividida em categorias. O que deseja excluir?|This entry is part of a purchase split into categories. What do you want to delete?|Este movimiento es parte de una compra dividida en categorías. ¿Qué desea eliminar?
+Só esta parte|Only this part|Solo esta parte
+A compra inteira|The whole purchase|La compra entera
+Conferir|Check|Verificar
+Saldo no Prumo hoje|Balance in Prumo today|Saldo en Prumo hoy
+Abra o aplicativo do banco e digite abaixo o saldo que aparece lá. Se for diferente, o Prumo mostra a diferença e lança um ajuste para os dois ficarem iguais.|Open your bank's app and type the balance shown there. If it differs, Prumo shows the difference and records an adjustment so both match.|Abra la aplicación del banco e ingrese abajo el saldo que aparece allí. Si es diferente, Prumo muestra la diferencia y registra un ajuste para que ambos coincidan.
+Antes, confira: há|First, check: there are|Antes, verifique: hay
+Conferir e ajustar|Check and adjust|Verificar y ajustar
+Saldo no banco hoje (R$)|Bank balance today (R$)|Saldo en el banco hoy (R$)
+Para saldo negativo, comece com o sinal “-”.|For a negative balance, start with the “-” sign.|Para saldo negativo, comience con el signo “-”.
+✅ Os saldos batem.|✅ The balances match.|✅ Los saldos coinciden.
+Tudo certo: o saldo do Prumo bate com o do banco. ✅|All good: Prumo's balance matches the bank. ✅|Todo bien: el saldo de Prumo coincide con el del banco. ✅
+Saldo ajustado.|Balance adjusted.|Saldo ajustado.
+Diferença|Difference|Diferencia
+Em aberto|Open|Pendiente
+Próximas faturas (compras parceladas já lançadas)|Upcoming statements (installments already recorded)|Próximas facturas (compras en cuotas ya registradas)
+Fatura com vencimento em|Statement due on|Factura con vencimiento el
+O pagamento sai da conta escolhida e as compras ficam marcadas como pagas.|The payment comes out of the chosen account and the purchases are marked as paid.|El pago sale de la cuenta elegida y las compras quedan marcadas como pagadas.
+Confirmar pagamento|Confirm payment|Confirmar pago
+que faltam vão para a|remaining go to the|que faltan pasan a la
+próxima fatura|next statement|próxima factura
+Valor pago (R$)|Amount paid (R$)|Valor pagado (R$)
+Pagou só uma parte? Digite o valor pago.|Paid only part of it? Type the amount paid.|¿Pagó solo una parte? Ingrese el valor pagado.
+Pagamento da fatura|Statement payment|Pago de la factura
+(parcial)|(partial)|(parcial)
+Valor que ficou da fatura anterior (não é compra nova: não entra nos gastos do mês).|Amount carried over from the previous statement (not a new purchase: not counted in this month's spending).|Valor que quedó de la factura anterior (no es compra nueva: no entra en los gastos del mes).
+Pagamento parcial registrado. O restante foi para a próxima fatura.|Partial payment recorded. The rest moved to the next statement.|Pago parcial registrado. El resto pasó a la próxima factura.
+Guardado nesta meta hoje (no Prumo)|Saved in this goal today (in Prumo)|Guardado en esta meta hoy (en Prumo)
+Informar o saldo de hoje|Enter today's balance|Ingresar el saldo de hoy
+Informar quanto rendeu|Enter how much it earned|Ingresar cuánto rindió
+Registrar rendimento|Record return|Registrar rendimiento
+📈 Rendeu|📈 Earned|📈 Rindió
+Rendimento —|Return —|Rendimiento —
+Quanto vale o investimento hoje (R$)|Investment value today (R$)|Cuánto vale la inversión hoy (R$)
+Quanto rendeu (R$)|How much it earned (R$)|Cuánto rindió (R$)
+Informe o valor de hoje ou quanto rendeu.|Enter today's value or how much it earned.|Ingrese el valor de hoy o cuánto rindió.
+Rendimento registrado! 📈|Return recorded! 📈|¡Rendimiento registrado! 📈
+Desvalorização registrada.|Loss recorded.|Desvalorización registrada.
+📈 Rendimento|📈 Return|📈 Rendimiento
+📉 Desvalorização|📉 Loss|📉 Desvalorización
+Rendimentos|Returns|Rendimientos
+Imposto de Renda|Income Tax|Impuesto sobre la Renta
+Resumo do|Summary for|Resumen de
+Na declaração, imóveis e veículos entram pelo|In the tax return, property and vehicles are declared at|En la declaración, inmuebles y vehículos se declaran por el
+valor de compra|purchase price|valor de compra
+(não pelo valor de mercado).|(not market value).|(no por el valor de mercado).
+A Receita pede o|The tax authority asks for the|Hacienda pide el
+CPF ou CNPJ de quem recebeu|tax ID of whoever received it|CPF o CNPJ de quien recibió
+Previdência privada|Private pension|Previsión privada
+Pensão alimentícia|Alimony|Pensión alimenticia
+Participação em empresa|Company stake|Participación en empresa
+Total no ano|Year total|Total del año
+Nenhuma receita lançada no ano.|No income recorded this year.|Ningún ingreso registrado en el año.
+Bem ou conta|Asset or account|Bien o cuenta
+Pago a|Paid to|Pagado a
+Nenhuma despesa de saúde, educação, previdência ou pensão no ano.|No health, education, pension or alimony expenses this year.|Ningún gasto de salud, educación, previsión o pensión en el año.
+Saldo atual|Current balance|Saldo actual
+Pago em|Paid on|Pagado el
+Rendimentos recebidos|Income received|Ingresos recibidos
+Despesas dedutíveis|Deductible expenses|Gastos deducibles
+Bens e direitos|Assets and rights|Bienes y derechos
+Dívidas e ônus|Debts and liens|Deudas y cargas
+⚡ PIX automático|⚡ Automatic PIX|⚡ PIX automático
+Com o PIX automático, o cliente paga e o acesso é|With automatic PIX, the customer pays and access is|Con el PIX automático, el cliente paga y el acceso es
+liberado sozinho em segundos|released by itself within seconds|liberado solo en segundos
+Como ligar (só precisa fazer uma vez)|How to turn it on (only once)|Cómo activarlo (solo una vez)
+Ligar PIX automático|Turn on automatic PIX|Activar PIX automático
+Desligar PIX automático|Turn off automatic PIX|Desactivar PIX automático
+Já coloquei, ligar|Done, turn it on|Ya lo puse, activar
+PIX automático desligado.|Automatic PIX turned off.|PIX automático desactivado.
+PIX automático ligado!|Automatic PIX turned on!|¡PIX automático activado!
+🐞 Erros do aplicativo|🐞 App errors|🐞 Errores de la aplicación
+Erros do app|App errors|Errores de la app
+últimos 90 dias|last 90 days|últimos 90 días
+Quando algo dá errado no aparelho de um cliente, o Prumo registra aqui a mensagem técnica (nunca valores nem dados financeiros). Envie estas mensagens para quem cuida do sistema corrigir.|When something goes wrong on a customer's device, Prumo records the technical message here (never amounts or financial data). Send these messages to whoever maintains the system.|Cuando algo falla en el dispositivo de un cliente, Prumo registra aquí el mensaje técnico (nunca valores ni datos financieros). Envíe estos mensajes a quien mantiene el sistema.
+Limpar a lista|Clear the list|Limpiar la lista
+Limpar erros|Clear errors|Limpiar errores
+Apagar todos os erros registrados?|Delete all recorded errors?|¿Borrar todos los errores registrados?
+Nenhum erro registrado. 🎉|No errors recorded. 🎉|Ningún error registrado. 🎉
+(sem detalhes)|(no details)|(sin detalles)
+Não foi possível carregar.|Couldn't load.|No fue posible cargar.
+Tudo salvo na nuvem|Everything saved in the cloud|Todo guardado en la nube
+Enviando…|Sending…|Enviando…
+Sem internet|No internet|Sin internet
+na fila|queued|en cola
+Salvo às|Saved at|Guardado a las
+Para renovar ou mudar de plano, acesse|To renew or change your plan, go to|Para renovar o cambiar de plan, acceda a
+pelo navegador do celular ou do computador e entre com o seu CPF.|in your phone or computer browser and sign in with your CPF.|desde el navegador del celular o de la computadora y entre con su CPF.
+pelo navegador do celular ou do computador, com o mesmo CPF e senha. Depois é só voltar aqui.|in your phone or computer browser, with the same CPF and password. Then just come back here.|desde el navegador del celular o de la computadora, con el mismo CPF y contraseña. Después solo vuelva aquí.
+🔒 Proteção de nível bancário|🔒 Bank-grade protection|🔒 Protección de nivel bancario
+O Prumo organiza contas, cartões, custos fixos e variáveis, metas e contas a pagar num só lugar, no computador e no celular. Você enxerga o mês inteiro antes dele acontecer.|Prumo organizes accounts, cards, fixed and variable costs, goals and bills in one place, on computer and phone. You see the whole month before it happens.|Prumo organiza cuentas, tarjetas, costos fijos y variables, metas y cuentas por pagar en un solo lugar, en la computadora y el celular. Usted ve el mes entero antes de que suceda.
+✓ Sem anúncios|✓ No ads|✓ Sin anuncios
+✓ Seus dados não são vendidos|✓ Your data is never sold|✓ Sus datos no se venden
+✓ Funciona no celular|✓ Works on your phone|✓ Funciona en el celular
+Saldo em contas|Account balance|Saldo en cuentas
+Meta: Viagem de férias|Goal: Vacation trip|Meta: Viaje de vacaciones
+✅ Fatura paga!|✅ Statement paid!|✅ ¡Factura pagada!
+🏆 Nova conquista|🏆 New achievement|🏆 Nuevo logro
+Tudo o que você precisa para ter controle|Everything you need to be in control|Todo lo que necesita para tener el control
+Feito para quem quer clareza, não complicação.|Made for people who want clarity, not complication.|Hecho para quien quiere claridad, no complicación.
+Seus dados financeiros merecem o mesmo cuidado de um banco.|Your financial data deserves the same care as a bank's.|Sus datos financieros merecen el mismo cuidado que un banco.
+Um preço justo, sem mensalidade escondida|A fair price, no hidden fees|Un precio justo, sin cuotas ocultas
+Pague com PIX e comece a usar assim que o pagamento for confirmado.|Pay with PIX and start using it as soon as payment is confirmed.|Pague con PIX y empiece a usarlo apenas se confirme el pago.
+Acesso completo|Full access|Acceso completo
+Todos os recursos, sem limite de lançamentos|All features, unlimited entries|Todas las funciones, sin límite de movimientos
+Computador e celular, onde você estiver|Computer and phone, wherever you are|Computadora y celular, donde esté
+Relatórios, planilhas e PDF|Reports, spreadsheets and PDF|Informes, planillas y PDF
+Importação de extrato do banco|Bank statement import|Importación de extracto bancario
+Use seu código|Use your code|Use su código
+por mês|per month|por mes
+por 1 ano|for 1 year|por 1 año
+acesso vitalício|lifetime access|acceso de por vida
+Controle de contas, cartões, orçamentos e metas, com proteção de nível bancário.|Manage accounts, cards, budgets and goals, with bank-grade protection.|Control de cuentas, tarjetas, presupuestos y metas, con protección de nivel bancario.
+Saldo real e previsto, mês a mês|Actual and projected balance, month by month|Saldo real y previsto, mes a mes
+Faturas de cartão calculadas sozinhas|Card statements calculated automatically|Facturas de tarjeta calculadas solas
+Pontuação de saúde financeira|Financial health score|Puntuación de salud financiera
+🔒 Criptografia de ponta a ponta na conexão · dados protegidos pela LGPD|🔒 End-to-end encrypted connection · data protected under LGPD|🔒 Cifrado de extremo a extremo en la conexión · datos protegidos por la LGPD
+Painel que mostra a verdade|A dashboard that tells the truth|Panel que muestra la verdad
+Saldo de hoje, saldo previsto para o fim do mês e para onde foi cada real, em gráficos claros.|Today's balance, projected end-of-month balance and where every real went, in clear charts.|Saldo de hoy, saldo previsto para fin de mes y a dónde fue cada real, en gráficos claros.
+Separe o que é compromisso todo mês do que dá para cortar. Saiba exatamente onde economizar.|Separate monthly commitments from what can be cut. Know exactly where to save.|Separe los compromisos de cada mes de lo que se puede recortar. Sepa exactamente dónde ahorrar.
+Cartões sem surpresa|Cards without surprises|Tarjetas sin sorpresas
+Faturas calculadas pela data de fechamento, parcelas no lugar certo e limite disponível na hora.|Statements calculated by closing date, installments in the right place and available limit instantly.|Facturas calculadas por fecha de cierre, cuotas en el lugar correcto y límite disponible al instante.
+Metas que andam|Goals that move|Metas que avanzan
+Viagem, reserva, carro: o Prumo diz quanto guardar por mês para chegar lá no prazo.|Trip, savings, car: Prumo tells you how much to save each month to get there on time.|Viaje, reserva, auto: Prumo dice cuánto guardar por mes para llegar a tiempo.
+Lista e calendário com o que vence, alerta de atraso e baixa com um toque.|List and calendar of what's due, late alerts and one-tap payment.|Lista y calendario de lo que vence, alerta de atraso y pago con un toque.
+Uma nota de 0 a 100 e conquistas que mostram sua evolução mês a mês.|A 0–100 score and achievements that show your progress month by month.|Una nota de 0 a 100 y logros que muestran su evolución mes a mes.
+Senha que ninguém vê|A password nobody sees|Contraseña que nadie ve
+Guardada só como código irreversível (bcrypt). Nem o administrador consegue ler.|Stored only as an irreversible code (bcrypt). Not even the administrator can read it.|Guardada solo como código irreversible (bcrypt). Ni el administrador puede leerla.
+Cofre individual|Individual vault|Bóveda individual
+Regras no próprio banco de dados impedem qualquer pessoa de ver os dados de outra.|Rules inside the database prevent anyone from seeing another person's data.|Reglas en la propia base de datos impiden que alguien vea los datos de otra persona.
+Duas etapas|Two-step|Dos pasos
+Ative o código do aplicativo autenticador: mesmo com sua senha, ninguém entra.|Turn on the authenticator app code: even with your password, nobody gets in.|Active el código de la aplicación autenticadora: aun con su contraseña, nadie entra.
+Bloqueio de tentativas|Attempt lockout|Bloqueo de intentos
+Depois de 5 senhas erradas o acesso trava por 15 minutos. Saída automática por inatividade.|After 5 wrong passwords access locks for 15 minutes. Automatic sign-out when idle.|Tras 5 contraseñas incorrectas el acceso se bloquea 15 minutos. Salida automática por inactividad.
+Cada entrada e alteração fica registrada para você conferir quando quiser.|Every sign-in and change is logged for you to check anytime.|Cada entrada y cambio queda registrado para que lo revise cuando quiera.
+LGPD de verdade|Real data protection|LGPD de verdad
+Baixe todos os seus dados ou apague sua conta pelo próprio aplicativo, quando quiser.|Download all your data or delete your account from the app itself, anytime.|Descargue todos sus datos o borre su cuenta desde la propia aplicación, cuando quiera.
+O Prumo acessa minha conta do banco?|Does Prumo access my bank account?|¿Prumo accede a mi cuenta bancaria?
+Não. Você lança os gastos ou importa o extrato que baixou do banco. O Prumo nunca pede senha de banco e não movimenta dinheiro.|No. You record expenses or import the statement you downloaded from your bank. Prumo never asks for a bank password and never moves money.|No. Usted registra los gastos o importa el extracto que descargó del banco. Prumo nunca pide contraseña bancaria y no mueve dinero.
+Como funciona o pagamento?|How does payment work?|¿Cómo funciona el pago?
+Você cria a conta, paga via PIX com o QR code que aparece na tela e avisa pelo botão “Já paguei”. Assim que o pagamento é confirmado, o acesso é liberado.|You create the account, pay via PIX with the QR code on screen and tap “I've paid”. Once payment is confirmed, access is released.|Usted crea la cuenta, paga por PIX con el código QR de la pantalla y avisa con el botón “Ya pagué”. Apenas se confirma el pago, el acceso se libera.
+O que é o código de convite?|What is the invitation code?|¿Qué es el código de invitación?
+É um código de uso único entregue pelo administrador do Prumo. Com ele, a conta é criada já liberada, sem pagamento.|It's a single-use code given by Prumo's administrator. With it, the account is created already active, without payment.|Es un código de uso único entregado por el administrador de Prumo. Con él, la cuenta se crea ya liberada, sin pago.
+Quem pode ver meus dados?|Who can see my data?|¿Quién puede ver mis datos?
+Só você. Nem o administrador do sistema consegue ver seus lançamentos: as regras de acesso ficam dentro do banco de dados.|Only you. Not even the system administrator can see your entries: access rules live inside the database.|Solo usted. Ni el administrador del sistema puede ver sus movimientos: las reglas de acceso están dentro de la base de datos.
+E se eu esquecer a senha?|What if I forget my password?|¿Y si olvido la contraseña?
+Ao criar a conta você recebe um código de recuperação. Com ele e seu CPF você cria uma nova senha a qualquer momento.|When you create the account you get a recovery code. With it and your CPF you can create a new password anytime.|Al crear la cuenta recibe un código de recuperación. Con él y su CPF crea una nueva contraseña en cualquier momento.
+Como instalo no celular?|How do I install it on my phone?|¿Cómo lo instalo en el celular?
+Toque em “Baixar o aplicativo”. No Android a instalação abre na hora. No iPhone, abra pelo Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.|Tap “Download the app”. On Android, installation opens right away. On iPhone, open it in Safari, tap Share and then “Add to Home Screen”.|Toque en “Descargar la aplicación”. En Android la instalación se abre al instante. En iPhone, abra en Safari, toque en Compartir y luego en “Agregar a inicio”.
+Quem é o dono do Prumo?|Who owns Prumo?|¿Quién es el dueño de Prumo?
+O Prumo é criação e propriedade intelectual da Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20), que também é a responsável pelo tratamento dos seus dados, conforme a LGPD.|Prumo is created by and the intellectual property of Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20), which is also responsible for processing your data under the LGPD.|Prumo es creación y propiedad intelectual de Vixsul Empreendimentos LTDA (CNPJ 64.518.375/0001-20), que también es responsable del tratamiento de sus datos, según la LGPD.
+Suas finanças no prumo. ·|Your finances on track. ·|Sus finanzas en orden. ·
+Prumo é um software de propriedade da|Prumo is software owned by|Prumo es un software propiedad de
+Acesso bloqueado|Access blocked|Acceso bloqueado
+Pagamento em conferência|Payment being checked|Pago en verificación
+Recebemos seu aviso. Assim que o PIX for confirmado, seu acesso é liberado. Você pode fechar esta tela e entrar mais tarde.|We got your notice. As soon as the PIX is confirmed, your access is released. You can close this screen and sign in later.|Recibimos su aviso. Apenas se confirme el PIX, su acceso se libera. Puede cerrar esta pantalla y entrar más tarde.
+Renove seu acesso|Renew your access|Renueve su acceso
+Falta pouco!|Almost there!|¡Falta poco!
+Sua conta foi criada. Pague com PIX para liberar o acesso.|Your account was created. Pay with PIX to unlock access.|Su cuenta fue creada. Pague con PIX para liberar el acceso.
+💠 Pagar com PIX|💠 Pay with PIX|💠 Pagar con PIX
+🎟️ Tenho um código|🎟️ I have a code|🎟️ Tengo un código
+Convite gratuito, uso único|Free invitation, single use|Invitación gratuita, uso único
+Ver o código “copia e cola”|See the “copy and paste” code|Ver el código “copiar y pegar”
+↻ Verificar de novo|↻ Check again|↻ Verificar de nuevo
+💬 Falar com o suporte|💬 Talk to support|💬 Hablar con soporte
+Voltar e usar outra conta|Go back and use another account|Volver y usar otra cuenta
+Criar nova senha|Create new password|Crear nueva contraseña
+Salvar nova senha|Save new password|Guardar nueva contraseña
+Guarde seu código de recuperação|Keep your recovery code|Guarde su código de recuperación
+Guardei meu código em lugar seguro.|I saved my code somewhere safe.|Guardé mi código en un lugar seguro.
+Copiar endereço|Copy address|Copiar dirección
+Endereço copiado.|Address copied.|Dirección copiada.
+Adicione à tela do iPhone|Add to your iPhone screen|Agregue a la pantalla del iPhone
+Instalando o Prumo…|Installing Prumo…|Instalando Prumo…
+Seus dados estão salvos e protegidos na nuvem|Your data is saved and protected in the cloud|Sus datos están guardados y protegidos en la nube
+Saída por inatividade|Signed out for inactivity|Salida por inactividad
+Você saiu automaticamente por ficar sem usar o aplicativo. Entre de novo.|You were signed out automatically for not using the app. Sign in again.|Salió automáticamente por no usar la aplicación. Entre de nuevo.
+🔄 Renovação e mudança de plano|🔄 Renewal and plan changes|🔄 Renovación y cambio de plan
+💬 Falar com o administrador|💬 Talk to the administrator|💬 Hablar con el administrador
+✉️ Enviar e-mail|✉️ Send e-mail|✉️ Enviar e-mail
+🧾 Cobrança em aberto|🧾 Open charge|🧾 Cobro pendiente
+Nos últimos 15 dias do seu período, o PIX de renovação aparece aqui sozinho. Pague pelo QR Code ou pelo código copia e cola: assim que o pagamento for conferido, a validade é estendida. Não precisa falar com ninguém.|In the last 15 days of your period, the renewal PIX shows up here by itself. Pay with the QR Code or the copy-and-paste code: once payment is checked, your access is extended. No need to talk to anyone.|En los últimos 15 días de su período, el PIX de renovación aparece aquí solo. Pague con el código QR o el código copiar y pegar: apenas se verifique el pago, la validez se extiende. No necesita hablar con nadie.
+Fale com a administração do Prumo. O administrador ajusta o plano e o valor (inclusive com desconto) e a nova cobrança aparece aqui, com o PIX pronto.|Contact Prumo's administration. The administrator adjusts the plan and price (including discounts) and the new charge shows up here, with the PIX ready.|Hable con la administración de Prumo. El administrador ajusta el plan y el valor (incluso con descuento) y el nuevo cobro aparece aquí, con el PIX listo.
+Lembretes de contas|Bill reminders|Recordatorios de cuentas
+O Prumo avisa neste aparelho as contas que vencem e as que ficaram atrasadas.|Prumo notifies you on this device about bills coming due and overdue ones.|Prumo avisa en este dispositivo las cuentas que vencen y las atrasadas.
+Bloqueio do aplicativo|App lock|Bloqueo de la aplicación
+Pede um PIN ou a sua digital/rosto sempre que o Prumo for aberto ou ficar mais de 1 minuto em segundo plano. Bom para quando alguém pega o seu celular.|Asks for a PIN or your fingerprint/face whenever Prumo is opened or stays in the background for more than 1 minute. Good for when someone picks up your phone.|Pide un PIN o su huella/rostro cada vez que Prumo se abre o queda más de 1 minuto en segundo plano. Útil cuando alguien toma su celular.
+este aparelho|this device|este dispositivo
+Saída do sistema|Signed out|Salida del sistema
+Conta criada com código de acesso|Account created with access code|Cuenta creada con código de acceso
+Pela Lei Geral de Proteção de Dados (LGPD), você pode ver, corrigir, baixar e apagar seus dados. Seus dados não são vendidos nem compartilhados.|Under Brazil's data protection law (LGPD), you can view, correct, download and delete your data. Your data is never sold or shared.|Según la Ley General de Protección de Datos (LGPD), puede ver, corregir, descargar y borrar sus datos. Sus datos no se venden ni se comparten.
+Baixar todos os meus dados (JSON)|Download all my data (JSON)|Descargar todos mis datos (JSON)
+Lançamentos em planilha (CSV)|Entries as spreadsheet (CSV)|Movimientos en planilla (CSV)
+Apaga|Permanently deletes|Borra
+definitivamente|permanently|definitivamente
+sua conta e todos os dados: contas, cartões, lançamentos, metas e histórico. Não tem volta. Baixe seus dados antes, se quiser guardar.|your account and all data: accounts, cards, entries, goals and history. There's no going back. Download your data first if you want to keep it.|su cuenta y todos los datos: cuentas, tarjetas, movimientos, metas e historial. No tiene vuelta atrás. Descargue sus datos antes si quiere guardarlos.
+Digite EXCLUIR para confirmar|Type EXCLUIR to confirm|Escriba EXCLUIR para confirmar
+Excluir tudo para sempre|Delete everything forever|Borrar todo para siempre
+Patrimônio (contas + guardado)|Net worth (accounts + savings)|Patrimonio (cuentas + ahorros)
+renda mínima mensal só para cobrir os fixos|minimum monthly income just to cover fixed costs|ingreso mínimo mensual solo para cubrir los fijos
+Fixo ou variável vem do lançamento; se não estiver marcado, vem da categoria (ajuste em “Categorias e favorecidos”).|Fixed or variable comes from the entry; if not set, it comes from the category (adjust in “Categories and payees”).|Fijo o variable viene del movimiento; si no está marcado, viene de la categoría (ajuste en “Categorías y beneficiarios”).
+Conta|Account|Cuenta
+· Dívida em cartões (compras não pagas):|· Card debt (unpaid purchases):|· Deuda en tarjetas (compras no pagadas):
+para o essencial (moradia, mercado, saúde, transporte),|for essentials (housing, groceries, health, transport),|para lo esencial (vivienda, mercado, salud, transporte),
+para estilo de vida (lazer, restaurantes, compras) e|for lifestyle (leisure, restaurants, shopping) and|para estilo de vida (ocio, restaurantes, compras) y
+para o futuro (investir, reserva, quitar dívidas).|for the future (investing, savings, paying off debt).|para el futuro (invertir, reserva, saldar deudas).
+Cada categoria pertence a um grupo. Ajuste em “Categorias e favorecidos”.|Each category belongs to a group. Adjust in “Categories and payees”.|Cada categoría pertenece a un grupo. Ajuste en “Categorías y beneficiarios”.
+investido + o que sobrou|invested + what was left|invertido + lo que sobró
+Nenhum lançamento com favorecido no período.|No entries with a payee in this period.|Ningún movimiento con beneficiario en el período.
+(saldo em conta)|(account balance)|(saldo en cuenta)
+. Para aparecer aqui, escolha o favorecido em “Mais detalhes” ao lançar (cadastre em Categorias e favorecidos). Educação tem limite anual por pessoa; saúde não tem limite.|. To show up here, choose the payee under “More details” when recording (add them in Categories and payees). Education has a yearly limit per person; health has no limit.|. Para aparecer aquí, elija el beneficiario en “Más detalles” al registrar (regístrelo en Categorías y beneficiarios). Educación tiene límite anual por persona; salud no tiene límite.
+Declare as dívidas acima de R$ 5.000,00 em 31/12. O valor aqui é o saldo de hoje: confira o saldo em 31/12 no extrato do credor.|Declare debts above R$ 5,000.00 on Dec 31. The amount here is today's balance: check the Dec 31 balance on the lender's statement.|Declare las deudas superiores a R$ 5.000,00 al 31/12. El valor aquí es el saldo de hoy: verifique el saldo al 31/12 en el extracto del acreedor.
+🔒 Por segurança, a administração só vê cadastro, pagamentos e códigos. As finanças de cada pessoa continuam visíveis só para ela.|🔒 For security, the administration only sees sign-ups, payments and codes. Each person's finances stay visible only to them.|🔒 Por seguridad, la administración solo ve registros, pagos y códigos. Las finanzas de cada persona siguen visibles solo para ella.
+Abra o aplicativo do seu banco, procure o PIX recebido com o mesmo valor (o identificador aparece na descrição) e só então confirme.|Open your bank's app, find the PIX received with the same amount (the identifier appears in the description) and only then confirm.|Abra la aplicación de su banco, busque el PIX recibido con el mismo valor (el identificador aparece en la descripción) y solo entonces confirme.
+Ainda não há pagamentos.|No payments yet.|Aún no hay pagos.
+Cada código vale para|Each code is valid for|Cada código vale para
+uma única pessoa|a single person|una sola persona
+. Depois de usado, não funciona mais.|. Once used, it no longer works.|. Después de usado, ya no funciona.
+Preço do acesso|Access price|Precio del acceso
+Sua chave PIX|Your PIX key|Su clave PIX
+WhatsApp da administração|Administration WhatsApp|WhatsApp de la administración
+Os clientes usam este número para falar sobre o plano.|Customers use this number to talk about their plan.|Los clientes usan este número para hablar sobre el plan.
+Faça um teste: pague R$ 0,01 para essa chave com o QR abaixo (usando um valor de teste) e veja se o nome do recebedor aparece certinho no seu banco.|Run a test: pay R$ 0.01 to this key with the QR below (using a test amount) and check that the recipient's name shows correctly in your bank.|Haga una prueba: pague R$ 0,01 a esta clave con el QR de abajo (con un valor de prueba) y vea si el nombre del receptor aparece bien en su banco.
+— você não precisa conferir cada pagamento. O Mercado Pago cobra uma pequena taxa por PIX recebido (consulte a taxa atual no site deles).|— you don't need to check each payment. Mercado Pago charges a small fee per PIX received (see the current fee on their website).|— no necesita verificar cada pago. Mercado Pago cobra una pequeña tarifa por PIX recibido (consulte la tarifa actual en su sitio).
+Os clientes recebem o PIX da sua chave e você confirma em “Pagamentos”.|Customers get the PIX for your key and you confirm in “Payments”.|Los clientes reciben el PIX de su clave y usted confirma en “Pagos”.
+Os clientes já recebem o QR Code do Mercado Pago.|Customers already get the Mercado Pago QR Code.|Los clientes ya reciben el código QR de Mercado Pago.
+Crie uma conta no|Create an account at|Cree una cuenta en
+(pode ser a da empresa) e entre em|(can be the company's) and go to|(puede ser la de la empresa) y entre en
+Seu negócio → Configurações → Credenciais|Your business → Settings → Credentials|Su negocio → Configuración → Credenciales
+(ou em “Suas integrações”).|(or “Your integrations”).|(o en “Sus integraciones”).
+Copie o|Copy the|Copie el
+Access Token de produção|production Access Token|Access Token de producción
+(começa com|(starts with|(empieza con
+No Supabase, projeto Prumo:|In Supabase, Prumo project:|En Supabase, proyecto Prumo:
+. Nome:|. Name:|. Nombre:
+, valor: o token copiado. Salve.|, value: the copied token. Save.|, valor: el token copiado. Guarde.
+Volte aqui e toque em|Come back here and tap|Vuelva aquí y toque en
+. Faça um teste com um cliente de teste.|. Run a test with a test customer.|. Haga una prueba con un cliente de prueba.
+Pagamento confirmado! Seu acesso já foi renovado. 🎉|Payment confirmed! Your access has been renewed. 🎉|¡Pago confirmado! Su acceso ya fue renovado. 🎉
 `;
   const MESES = { pt: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
     en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
@@ -716,7 +1053,7 @@ Não|No|No
     [/^(\d+) lanç\.$/, m => m[1] + (atual === 'en' ? ' entries' : ' mov.')],
     [/^(\d+%) das despesas$/, m => m[1] + (atual === 'en' ? ' of expenses' : ' de los gastos')],
     [/^(\d+%) da renda( do mês)?$/, m => m[1] + (atual === 'en' ? ' of income' : ' del ingreso')],
-    [/^(.+?): (R\$\s.+)$/, m => { const x = D.get(m[1]); return x ? `${x}: ${m[2]}` : null; }],
+    [/^(.+?): ((?:R\$|-?\d).*R?\$?.*)$/, m => { const x = D.get(m[1]); return x ? `${x}: ${m[2]}` : null; }],
     [/^Definir um limite de (.+)$/, m => (atual === 'en' ? 'Set a limit for ' : 'Definir un límite para ') + (D.get(m[1]) || m[1])],
     [/^Editar o limite de (.+)$/, m => (atual === 'en' ? 'Edit the limit for ' : 'Editar el límite de ') + (D.get(m[1]) || m[1])],
     [/^Ver faturas do (.+)$/, m => (atual === 'en' ? 'See bills for ' : 'Ver facturas de ') + m[1]],
@@ -725,7 +1062,7 @@ Não|No|No
     [/^\/mês$/, () => atual === 'en' ? '/month' : '/mes'],
     [/^ideal até (\d+%)$/, m => (atual === 'en' ? 'ideal up to ' : 'ideal hasta ') + m[1]],
     [/^parcelas$/, () => atual === 'en' ? 'payments' : 'cuotas'],
-    [/^Parcela (R\$\s.+)$/, m => (atual === 'en' ? 'Payment ' : 'Cuota ') + m[1]],
+    [/^Parcela ((?:R\$|\d).+)$/, m => (atual === 'en' ? 'Payment ' : 'Cuota ') + m[1]],
     [/^juros ([\d,]+%) ao mês$/, m => atual === 'en' ? `interest ${m[1]} per month` : `interés ${m[1]} al mes`],
     [/^quita em ~(\d+) meses \((.+)\)$/, m => atual === 'en' ? `paid off in ~${m[1]} months (${datas(m[2])})` : `se salda en ~${m[1]} meses (${datas(m[2])})`],
     [/^Plano ativo até (.+)$/, m => (atual === 'en' ? 'Plan active until ' : 'Plan activo hasta ') + m[1]],
@@ -735,6 +1072,14 @@ Não|No|No
     [/^Os variáveis são onde dá para economizar mais rápido\. Os maiores: (.+)$/, m => D.get('Os variáveis são onde dá para economizar mais rápido. Os maiores:') + ' ' + m[1].split(/, ?/).map(x => { const y = x.replace(/\.$/, ''), t = D.get(y); return t ? t + (x.endsWith('.') ? '.' : '') : x; }).join(', ')],
     [/^estão ([\d.,]+%) acima da sua média dos últimos 3 meses\.$/, m => atual === 'en' ? `are ${m[1]} above your last 3 months average.` : `están ${m[1]} por encima de su promedio de los últimos 3 meses.`],
     [/^(hoje|amanhã|ontem)$/i, m => cap(m[1], { hoje: ['today', 'hoy'], amanhã: ['tomorrow', 'mañana'], ontem: ['yesterday', 'ayer'] }[m[1].toLowerCase()][col - 1])],
+    [/^(\d+) de (\d+) concluídos — leva poucos minutos e deixa o Prumo pronto para você$/, m => atual === 'en' ? `${m[1]} of ${m[2]} done — takes a few minutes and gets Prumo ready for you` : `${m[1]} de ${m[2]} completados — toma pocos minutos y deja Prumo listo para usted`],
+    [/^Você tem um código ativo, criado em (.+)\. Sem ele não há como recuperar a conta se esquecer a senha\.$/, m => atual === 'en' ? `You have an active code, created on ${m[1]}. Without it there's no way to recover the account if you forget the password.` : `Tiene un código activo, creado el ${m[1]}. Sin él no hay forma de recuperar la cuenta si olvida la contraseña.`],
+    [/^\(([\d.,]+%) sobre o que você guardou\)$/, m => atual === 'en' ? `(${m[1]} on what you saved)` : `(${m[1]} sobre lo que guardó)`],
+    [/^🧾 Despesas que podem ser dedutíveis em (\d{4})$/, m => atual === 'en' ? `🧾 Possibly deductible expenses in ${m[1]}` : `🧾 Gastos que pueden ser deducibles en ${m[1]}`],
+    [/^para ajudar a preencher a declaração \(entregue em (\d{4})\)\. (.+)$/, m => atual === 'en' ? `to help fill in the tax return (filed in ${m[1]}). Always check against the income statements from your employer, bank and broker — those are the official documents.` : `para ayudar a completar la declaración (entregada en ${m[1]}). Verifique siempre con los informes de su empleador, banco y corredora — son el documento oficial.`],
+    [/^Chave PIX: (.+)$/, m => (atual === 'en' ? 'PIX key: ' : 'Clave PIX: ') + m[1]],
+    [/^(\d+) minutos$/, m => m[1] + (atual === 'en' ? ' minutes' : ' minutos')],
+    [/^1 hora$/, () => atual === 'en' ? '1 hour' : '1 hora'],
     [/^(.+) · Prumo$/, m => { const x = D.get(m[1]) ?? padrao(m[1]); return x != null ? x + ' · Prumo' : null; }],
   ];
   function traduzir(s) {

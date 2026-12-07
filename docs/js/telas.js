@@ -106,7 +106,7 @@ const Telas = (() => {
     UI.animarNumeros(c);
     requestAnimationFrame(() => { const arco = c.querySelector('.medidor .arco'); if (arco) arco.style.strokeDashoffset = arco.dataset.fim; });
     $$('[data-aba-rel]', c).forEach(a => a.addEventListener('click', () => { abaRel = a.dataset.abaRel; }));
-    novasConquistas();
+    novasConquistas(); window.Extras?.passos(c);
   }
 
   const moedaAnim = v => `<span class="valor-sens" data-contar="${Number(v) || 0}">${esc(moedaTxt(0))}</span>`;
@@ -287,10 +287,11 @@ const Telas = (() => {
     const aVencer = lista.filter(l => !l.pago && !l.cartao_id && l.data >= h);
     const feitas = lista.filter(l => l.pago && !l.cartao_id).sort((a, b) => b.data.localeCompare(a.data));
     const cartao = desp ? lista.filter(l => l.cartao_id) : [];
+    const outros = F.busca.trim() ? db.lancamentos.filter(l => l.tipo === tipo && l.data.slice(0, 7) !== ym && passa(l)).sort((a, b) => b.data.localeCompare(a.data)) : [];
     const faturas = desp && !F.categoria && !F.natureza && !F.busca && F.status !== 'pago' ? A.pendencias().filter(p => p.fatura && p.data.slice(0, 7) === ym && (!F.origem || p.cartao.id === F.origem)) : [];
     const total = A.soma(doMes), pagoV = A.soma(doMes.filter(l => l.pago && !l.cartao_id)), noCartao = A.soma(doMes.filter(l => l.cartao_id));
     const faltaV = A.soma(doMes.filter(l => !l.pago && !l.cartao_id)), atrasV = A.soma(atrasadas);
-    const secao = (titulo, itens, extra = '', cls = '') => itens.length ? `<div class="painel secao-fluxo ${cls}" style="margin-bottom:14px"><h3>${titulo} <small>${itens.length} · ${moeda(A.soma(itens))}</small></h3><div class="lista">${extra}${itens.map(itemLanc).join('')}</div></div>` : '';
+    const secao = (titulo, itens, extra = '', cls = '') => itens.length ? `<div class="painel secao-fluxo ${cls}" style="margin-bottom:14px"><h3>${titulo} <small>${itens.length} · ${moeda(A.soma(itens))}</small></h3><div class="lista">${extra}${itens.map(x => itemLanc(x)).join('')}</div></div>` : '';
 
     const cal = modoFluxo[chave] === 'cal';
     c.innerHTML = `<div class="barra-mov">
@@ -316,9 +317,10 @@ const Telas = (() => {
     if (modoFluxo[chave] === 'lista') {
       const fat = faturas.length ? faturas.map((p, i) => itemPendencia(p, i)).join('') : '';
       fl.innerHTML = (secao('⚠️ Atrasadas', atrasadas, '', 'alerta')
-        + (aVencer.length || fat ? `<div class="painel secao-fluxo" style="margin-bottom:14px"><h3>📅 A vencer <small>${aVencer.length + faturas.length} · ${moeda(A.soma(aVencer) + A.soma(faturas))}</small></h3><div class="lista">${fat}${aVencer.map(itemLanc).join('')}</div></div>` : '')
+        + (aVencer.length || fat ? `<div class="painel secao-fluxo" style="margin-bottom:14px"><h3>📅 A vencer <small>${aVencer.length + faturas.length} · ${moeda(A.soma(aVencer) + A.soma(faturas))}</small></h3><div class="lista">${fat}${aVencer.map(x => itemLanc(x)).join('')}</div></div>` : '')
         + secao(desp ? '💳 Compras no cartão (entram na fatura)' : '', cartao)
-        + secao(`✅ ${T.pagos}`, feitas))
+        + secao(`✅ ${T.pagos}`, feitas)
+        + (outros.length ? `<div class="painel secao-fluxo" style="margin-bottom:14px"><h3>🔎 Em outros meses <small>${outros.length} · ${moeda(A.soma(outros))}</small></h3><div class="lista">${outros.slice(0, 80).map(l => itemLanc(l, true)).join("")}</div>${outros.length > 80 ? `<p class="peq sub">Mostrando os 80 mais recentes. Refine a busca para ver outros.</p>` : ""}</div>` : ""))
         || `<div class="painel">${vazio(T.vazio, '<br>Toque no botão redondo <b>+</b> para lançar.')}</div>`;
       ligarPendencias(fl);
     } else {
@@ -331,7 +333,7 @@ const Telas = (() => {
         <p class="peq sub" style="margin-top:10px">Valor = ${desp ? 'a pagar' : 'a receber'} no dia · ✓ = já ${desp ? 'pagas' : 'recebidas'}.</p></div>`;
       $$('[data-dia]', fl).forEach(el => el.addEventListener('click', () => {
         const d = el.dataset.dia, x = doDia(d);
-        janela({ titulo: UI.diaExtenso(d) + ' · ' + UI.dataBR(d), corpo: `${x.length ? `<div class="lista">${x.map(itemLanc).join('')}</div>` : vazio('Nada neste dia.')}
+        janela({ titulo: UI.diaExtenso(d) + ' · ' + UI.dataBR(d), corpo: `${x.length ? `<div class="lista">${x.map(x => itemLanc(x)).join('')}</div>` : vazio('Nada neste dia.')}
           <div class="acoes"><button class="bt bt-${T.cls}" id="nd">${ic(T.ico, 18)} ${T.novo} neste dia</button></div>`,
           aoAbrir: (cx, fechar) => { ligarItensLanc(cx); cx.querySelector('#nd').onclick = () => { fechar(); formLancamento(null, { tipo, data: d, pago: d <= h }); }; $$('[data-lanc],[data-alterna]', cx).forEach(b => b.addEventListener('click', () => setTimeout(fechar, 50))); } });
       }));
@@ -365,7 +367,7 @@ const Telas = (() => {
   const novaDespesa = (padrao = {}) => formLancamento(null, { tipo: 'despesa', ...padrao });
   const novaReceita = (padrao = {}) => formLancamento(null, { tipo: 'receita', ...padrao });
 
-  function itemLanc(l) {
+  function itemLanc(l, comData = false) {
     const cor = l.tipo === 'receita' ? 'pos' : l.tipo === 'despesa' ? 'neg' : '';
     const sinal = l.tipo === 'receita' ? '+' : l.tipo === 'despesa' ? '−' : '';
     const ico = l.tipo === 'transferencia' ? '⇄' : l.tipo === 'fatura' ? '💳' : A.iconeCat(l.categoria_id);
@@ -375,7 +377,7 @@ const Telas = (() => {
     return `<div class="item clicavel" data-lanc="${l.id}">
       ${podeMarcar ? `<button class="marcar ${l.pago ? 'feito' : ''}" data-alterna="${l.id}" title="${l.pago ? 'Marcar como pendente' : 'Marcar como pago'}" aria-label="${l.pago ? 'Pago. Marcar como pendente' : 'Pendente. Marcar como pago'}">${ic('check', 14)}</button>` : '<span style="width:26px"></span>'}
       <span class="ic" style="background:${esc(fundo)}">${esc(ico)}</span>
-      <span class="meio"><b>${esc(l.descricao)}</b><small>${l.tipo === 'transferencia' ? 'Transferência' : l.tipo === 'fatura' ? 'Pagamento de fatura' : esc(A.nomeCat(l.categoria_id))} · ${esc(A.origem(l))}${l.cartao_id && l.tipo === 'despesa' ? ' · fatura ' + UI.dataBR(l.fatura).slice(3) : ''}${l.recorrente ? ' · 🔁 todo mês' : ''}${(l.tags || []).length ? ' · #' + l.tags.map(esc).join(' #') : ''}</small></span>
+      <span class="meio"><b>${esc(l.descricao)}</b><small>${comData ? UI.dataBR(l.data) + ' · ' : ''}${l.tipo === 'transferencia' ? 'Transferência' : l.tipo === 'fatura' ? 'Pagamento de fatura' : esc(A.nomeCat(l.categoria_id))} · ${esc(A.origem(l))}${l.cartao_id && l.tipo === 'despesa' ? ' · fatura ' + UI.mesAno(l.fatura) : ''}${l.recorrente ? ' · 🔁 todo mês' : ''}${l.divisao ? ' · ✂️ dividida' : ''}${(l.tags || []).length ? ' · #' + l.tags.map(esc).join(' #') : ''}</small></span>
       <span class="dir"><b class="num ${cor}">${sinal} ${moeda(l.valor)}</b>${atras ? '<span class="etiqueta coral">atrasado</span>' : !l.pago && !l.cartao_id ? '<span class="etiqueta">pendente</span>' : ''}</span></div>`;
   }
   function ligarItensLanc(c) {
@@ -417,7 +419,10 @@ const Telas = (() => {
       ${campo({ nome: 'data', rotulo: desp ? 'Data / vencimento' : 'Data / previsão', tipo: 'date', obrig: true, valor: l.data })}</div>
       ${campo({ nome: 'descricao', rotulo: 'Descrição', obrig: true, max: 120, valor: novo ? (l.descricao || '') : l.descricao, attrs: `list="l-desc" autocomplete="off" placeholder="${desp ? 'Ex.: Supermercado' : 'Ex.: Salário'}"` })}${UI.sugestoes('l-desc', [...descricoes.reverse(), ...SUG])}
       <div class="grade-2">${campo({ nome: 'forma', rotulo: desp ? 'Pago com' : 'Entra na conta', tipo: 'select', obrig: true, valor: opF.some(o => o[0] === formaAtual) ? formaAtual : opF[0]?.[0], opcoes: opF.length ? opF : [['', 'Cadastre uma conta primeiro']] })}
-        <div>${campo({ nome: 'categoria_id', rotulo: 'Categoria', tipo: 'select', obrig: true, valor: l.categoria_id ?? '', opcoes: opcoesCategorias(tipo, l.categoria_id) })}<div class="nat-info" id="nat-info"></div></div></div>
+        <div>${campo({ nome: 'categoria_id', rotulo: 'Categoria', tipo: 'select', obrig: true, valor: l.categoria_id ?? '', opcoes: opcoesCategorias(tipo, l.categoria_id) })}<div class="nat-info" id="nat-info"></div>
+          ${novo ? `<button type="button" class="bt bt-link bt-dividir" id="b-dividir">✂️ Dividir em várias categorias</button>` : ''}</div></div>
+      <div id="divisao"></div>
+      ${!novo && l.divisao ? (() => { const ps = db.lancamentos.filter(x => x.divisao === l.divisao); return `<div class="info-serie">✂️ <span>Parte de uma compra dividida em <b>${ps.length} categorias</b> (total ${moeda(A.soma(ps))}).</span></div>`; })() : ''}
       <label class="check" id="cx-pago"><input type="checkbox" name="pago" ${l.pago ? 'checked' : ''}> <span>${desp ? 'Já paguei' : 'Já recebi'}</span></label>
       ${novo ? `<div class="grade-2">${campo({ nome: 'repetir', rotulo: 'Repetição', tipo: 'select', obrig: true, valor: 'nao', opcoes: [['nao', 'Acontece uma vez só'], ['mensal', 'Todo mês (sem data para acabar)'], ['parcelado', 'Parcelado (divide o valor)']] })}
         <div id="cx-vezes" class="oculto">${campo({ nome: 'vezes', rotulo: 'Número de parcelas', tipo: 'number', obrig: true, valor: 2, attrs: 'min="2" max="420" inputmode="numeric"' })}</div></div>
@@ -448,6 +453,31 @@ const Telas = (() => {
       atualizaPago(); natInfo();
       const vezesVis = () => { const p = f.repetir?.value === 'parcelado'; $('#cx-vezes', f)?.classList.toggle('oculto', !p); f.vezes && (f.vezes.disabled = !p); $('#info-mensal', f)?.classList.toggle('oculto', f.repetir?.value !== 'mensal'); };
       if (f.repetir) { f.repetir.addEventListener('change', vezesVis); vezesVis(); }
+      // ---- dividir o mesmo valor entre várias categorias (ex.: compra do mercado com comida e limpeza) ----
+      let partes = null;
+      const caixaDiv = $('#divisao', f), btDiv = $('#b-dividir', f), campoCat = f.querySelector('[data-campo="categoria_id"]');
+      const somaPartes = () => r2(partes.reduce((s, p) => s + (V.valor(p.valor) || 0), 0));
+      const faltaDiv = () => { const tot = V.valor(f.valor.value) || 0, fx = r2(tot - somaPartes()), el = $('#p-falta', caixaDiv); if (!el) return;
+        el.innerHTML = !tot ? 'Informe primeiro o valor total lá em cima.' : Math.abs(fx) < .005 ? '✅ Valor todo distribuído.' : fx > 0 ? `Falta distribuir <b class="num">${moeda(fx)}</b>` : `Passou <b class="num neg">${moeda(-fx)}</b> do total`; };
+      const desenharPartes = () => {
+        const ativo = !!partes;
+        f.categoria_id.required = !ativo; campoCat?.classList.toggle('oculto', ativo); $('#nat-info', f).classList.toggle('oculto', ativo);
+        if (f.repetir) { if (ativo) f.repetir.value = 'nao'; f.repetir.disabled = ativo; vezesVis(); }
+        if (btDiv) btDiv.textContent = ativo ? '✕ Cancelar a divisão' : '✂️ Dividir em várias categorias';
+        if (!ativo) { caixaDiv.innerHTML = ''; return; }
+        const ops = opcoesCategorias(tipo, null, 'Categoria…');
+        caixaDiv.innerHTML = `<div class="partes"><div class="partes-cab">Divida o valor total entre as categorias</div>
+          ${partes.map((p, i) => `<div class="parte"><select class="entrada" data-pc="${i}" aria-label="Categoria da parte ${i + 1}">${ops.map(([v, t]) => `<option value="${esc(v)}" ${v === p.cat ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+            <input class="entrada num" data-pv="${i}" value="${esc(p.valor)}" inputmode="numeric" placeholder="0,00" aria-label="Valor da parte ${i + 1}">${partes.length > 2 ? `<button type="button" class="bt bt-icone" data-px="${i}" aria-label="Tirar esta parte">${ic('fechar', 16)}</button>` : ''}</div>`).join('')}
+          <div class="partes-pe"><button type="button" class="bt bt-link" id="p-mais">${ic('mais', 15)} Adicionar categoria</button><span class="peq" id="p-falta"></span></div></div>`;
+        $$('[data-pc]', caixaDiv).forEach(s => s.onchange = () => { partes[+s.dataset.pc].cat = s.value; });
+        $$('[data-pv]', caixaDiv).forEach(x => x.oninput = () => { x.value = V.mascaras.dinheiro(x.value); partes[+x.dataset.pv].valor = x.value; faltaDiv(); });
+        $$('[data-px]', caixaDiv).forEach(b => b.onclick = () => { partes.splice(+b.dataset.px, 1); desenharPartes(); });
+        $('#p-mais', caixaDiv).onclick = () => { partes.push({ cat: '', valor: '' }); desenharPartes(); };
+        faltaDiv();
+      };
+      if (btDiv) btDiv.onclick = () => { partes = partes ? null : [{ cat: f.categoria_id.value, valor: '' }, { cat: '', valor: '' }]; desenharPartes(); };
+      f.valor.addEventListener('input', () => partes && faltaDiv());
       const enc = $('#b-encerrar', f);
       if (enc) enc.onclick = async () => {
         const futuras = serie.filter(x => x.data >= l.data && !x.pago);
@@ -483,6 +513,13 @@ const Telas = (() => {
         else { base.fatura = null; base.pago = !!d.pago; base.data_pagamento = d.pago ? (l.pago && l.data_pagamento ? l.data_pagamento : (d.data <= UI.hoje() ? d.data : UI.hoje())) : null; }
         const b = f.querySelector('[type=submit]');
         await ocupado(b, async () => {
+          if (novo && partes) {   // compra dividida: uma parte por categoria, todas ligadas
+            if (partes.some(p => !p.cat || !(V.valor(p.valor) > 0))) { aviso('Escolha a categoria e o valor de cada parte (ou tire a parte vazia).', 'erro'); return; }
+            if (Math.abs(somaPartes() - base.valor) >= .005) { aviso(`A soma das partes (${moedaTxt(somaPartes())}) precisa ser igual ao valor total (${moedaTxt(base.valor)}).`, 'erro'); return; }
+            const divisao = Dados.uuid();
+            if (await tratar(() => Dados.inserir('lancamentos', partes.map(p => ({ ...base, categoria_id: p.cat, valor: r2(V.valor(p.valor)), divisao }))), `${desp ? 'Despesa' : 'Receita'} salva, dividida em ${partes.length} categorias.`)) fechar();
+            return;
+          }
           if (novo) {
             const mensal = d.repetir === 'mensal';
             const n = d.repetir === 'parcelado' ? +d.vezes : mensal ? MESES_FRENTE : 1, grupo = n > 1 ? Dados.uuid() : null;
@@ -519,10 +556,15 @@ const Telas = (() => {
         });
       });
       if (!novo) {
-        $('#b-dup', f).onclick = () => { fechar(); const { id, grupo, parcela, parcelas, criado_em, fitid, ...resto } = l; formLancamento(null, { ...resto, descricao: l.descricao.replace(/ \(\d+\/\d+\)$/, ''), data: UI.hoje() }); };
+        $('#b-dup', f).onclick = () => { fechar(); const { id, grupo, parcela, parcelas, criado_em, fitid, divisao, ...resto } = l; formLancamento(null, { ...resto, descricao: l.descricao.replace(/ \(\d+\/\d+\)$/, ''), data: UI.hoje() }); };
         $('#b-exc', f).onclick = async () => {
           let ids = [l.id];
-          if (l.grupo) {
+          if (l.divisao && db.lancamentos.filter(x => x.divisao === l.divisao).length > 1) {
+            const todas = db.lancamentos.filter(x => x.divisao === l.divisao);
+            const r = await escolher('Excluir', 'Este lançamento é uma parte de uma compra dividida em categorias. O que deseja excluir?', [{ rotulo: 'Só esta parte', valor: 'um' }, { rotulo: `A compra inteira (${todas.length} partes · ${moedaTxt(A.soma(todas))})`, valor: 'todos' }]);
+            if (!r) return;
+            if (r === 'todos') ids = todas.map(x => x.id);
+          } else if (l.grupo) {
             const prox = db.lancamentos.filter(x => x.grupo === l.grupo && x.data > l.data), todos = db.lancamentos.filter(x => x.grupo === l.grupo);
             const r = await escolher('Excluir', 'Este lançamento faz parte de uma série. O que deseja excluir?', [{ rotulo: 'Só este', valor: 'um' }, ...(prox.length ? [{ rotulo: `Este e os próximos (${prox.length + 1})`, valor: 'prox' }] : []), { rotulo: `Toda a série (${todos.length})`, valor: 'todos' }]);
             if (!r) return;
@@ -562,7 +604,8 @@ const Telas = (() => {
     const totalHoje = A.saldoTotal(h), totalFim = r2(ativas.reduce((s, k) => s + A.saldoConta(k, fim, true), 0));
     c.innerHTML = `<div class="painel painel-contas"><h3><span class="h3-tit">Contas</span><span class="h3-acoes"><button class="bt-transf" id="n-transf" ${ativas.length < 2 ? 'disabled title="Cadastre pelo menos duas contas para transferir"' : ''}>${ic('transf', 16)} Transferir</button><button class="bt-cab bt-cab-pri" id="n-conta">${ic('mais', 15)} Nova conta</button></span></h3>
         ${ordenar(ativas).map(k => `<div class="item clicavel" data-conta="${k.id}"><span class="ic" style="background:${esc(k.cor)};color:#fff">${ic(k.tipo === 'carteira' ? 'carteira' : 'contas', 18)}</span><span class="meio"><b>${esc(k.nome)}</b><small>${TIPOS_CONTA[k.tipo]}${k.banco ? ' · ' + esc(k.banco) : ''}</small></span>
-          <span class="dir"><b class="num ${A.saldoConta(k, h) < 0 ? 'neg' : ''}">${moeda(A.saldoConta(k, h))}</b><small class="sub"><span class="so-pc">previsto </span>fim do mês ${moeda(A.saldoConta(k, fim, true))}</small></span></div>`).join('') || vazio('Nenhuma conta ativa.')}
+          <span class="dir"><b class="num ${A.saldoConta(k, h) < 0 ? 'neg' : ''}">${moeda(A.saldoConta(k, h))}</b><small class="sub"><span class="so-pc">previsto </span>fim do mês ${moeda(A.saldoConta(k, fim, true))}</small></span>
+          <button class="bt-conferir" data-conferir="${k.id}" title="Conferir o saldo com o extrato do banco" aria-label="Conferir saldo com o banco">${ic('check', 14)}<span>Conferir</span></button></div>`).join('') || vazio('Nenhuma conta ativa.')}
         <div class="total-contas"><span class="tc-rot">${ic('carteira', 18)} Total em contas hoje</span><span class="tc-val"><b class="num ${totalHoje < 0 ? 'neg' : ''}">${moeda(totalHoje)}</b><small class="sub">previsto no fim do mês ${moeda(totalFim)}</small></span></div>
         ${arquivadas.length ? `<details style="margin-top:10px"><summary class="peq sub" style="cursor:pointer">Contas arquivadas (${arquivadas.length})</summary>${arquivadas.map(k => `<div class="item clicavel" data-conta="${k.id}"><span class="ic" style="background:var(--borda)">${ic('contas', 18)}</span><span class="meio"><b>${esc(k.nome)}</b></span><span class="dir num">${moeda(A.saldoConta(k, h))}</span></div>`).join('')}</details>` : ''}</div>
       <div class="painel painel-cartoes" style="margin-top:16px"><h3><span class="h3-tit">Cartões de crédito</span><button class="bt-cab bt-cab-pri" id="n-cartao">${ic('mais', 15)} Novo cartão</button></h3>
@@ -575,6 +618,7 @@ const Telas = (() => {
     $('#n-cartao', c).onclick = () => formCartao();
     $('#n-transf', c).onclick = () => formTransferencia(null, { conta_id: ativas[0]?.id, conta_destino_id: ativas[1]?.id });
     $$('[data-conta]', c).forEach(e => e.addEventListener('click', () => formConta(A.porId('contas', e.dataset.conta))));
+    $$('[data-conferir]', c).forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); ajustarSaldo(A.porId('contas', b.dataset.conferir)); }));
     $$('[data-cartao]', c).forEach(e => { const abrir = () => verFaturas(A.porId('cartoes', e.dataset.cartao)); e.addEventListener('click', abrir); e.addEventListener('keydown', ev => ev.key === 'Enter' && abrir()); });
   }
 
@@ -613,13 +657,18 @@ const Telas = (() => {
 
   function ajustarSaldo(k) {
     const atual = A.saldoConta(k, UI.hoje());
-    janela({ titulo: 'Ajustar saldo — ' + k.nome, corpo: `<form novalidate><p class="sub">Saldo no Prumo hoje: <b class="num">${moeda(atual)}</b>. Informe o saldo real que aparece no banco; a diferença vira um lançamento de ajuste.</p>
-      ${campo({ nome: 'real', rotulo: 'Saldo real hoje (R$)', obrig: true, sinal: true, ajuda: 'Para saldo negativo, comece com o sinal “-”.' })}<div class="acoes"><button class="bt bt-pri">Ajustar</button></div></form>`,
+    const pend = db.lancamentos.filter(l => !l.pago && !l.cartao_id && (l.conta_id === k.id || l.conta_destino_id === k.id) && l.data <= UI.hoje());
+    janela({ titulo: 'Conferir saldo — ' + k.nome, corpo: `<form novalidate><div class="conf-saldo"><small>Saldo no Prumo hoje</small><b class="num">${moeda(atual)}</b></div>
+      <p class="peq sub">Abra o aplicativo do banco e digite abaixo o saldo que aparece lá. Se for diferente, o Prumo mostra a diferença e lança um ajuste para os dois ficarem iguais.</p>
+      ${pend.length ? `<div class="nota-info" style="margin-bottom:12px">${ic('alerta', 18)}<p>Antes, confira: há <b>${pend.length} lançamento(s) até hoje ainda marcado(s) como não pago(s)</b> nesta conta (${moeda(A.soma(pend))}). Se já foram pagos no banco, marque-os primeiro.</p></div>` : ''}
+      ${campo({ nome: 'real', rotulo: 'Saldo no banco hoje (R$)', obrig: true, sinal: true, ajuda: 'Para saldo negativo, comece com o sinal “-”.' })}<p class="peq" id="conf-dif"></p><div class="acoes"><button class="bt bt-pri">Conferir e ajustar</button></div></form>`,
       aoAbrir: (cx, fechar) => {
         const f = cx.querySelector('form'); const v = ligarForm(f, { real: { valida: x => isNaN(V.valor(x)) ? 'Valor inválido.' : '' } });
+        f.real.addEventListener('input', () => { const n = V.valor(f.real.value), el = $('#conf-dif', f); if (isNaN(n) || !f.real.value) { el.textContent = ''; return; }
+          const d = r2(n - atual); el.innerHTML = !d ? '✅ Os saldos batem.' : `Diferença: <b class="num ${d > 0 ? 'pos' : 'neg'}">${d > 0 ? '+' : '−'} ${moeda(Math.abs(d))}</b> — vira um lançamento de “Ajuste de saldo”.`; });
         f.addEventListener('submit', async e => {
           e.preventDefault(); if (!v.validar()) return;
-          const dif = r2(V.valor(f.real.value) - atual); if (!dif) { aviso('O saldo já está certo.'); fechar(); return; }
+          const dif = r2(V.valor(f.real.value) - atual); if (!dif) { aviso('Tudo certo: o saldo do Prumo bate com o do banco. ✅', 'ok'); fechar(); return; }
           if (await tratar(() => Dados.inserir('lancamentos', { tipo: dif > 0 ? 'receita' : 'despesa', descricao: 'Ajuste de saldo', valor: Math.abs(dif), data: UI.hoje(), conta_id: k.id, pago: true, data_pagamento: UI.hoje() }), 'Saldo ajustado.')) fechar();
         });
       } });
@@ -676,9 +725,12 @@ const Telas = (() => {
           <div class="grade g-3" style="margin:14px 0"><div class="painel indicador"><div class="rot">Total da fatura</div><div class="val num">${moeda(f.total)}</div><div class="det">fecha em ${UI.dataBR(f.fechamento)}</div></div>
             <div class="painel indicador"><div class="rot">Em aberto</div><div class="val num ${aberto ? 'neg' : ''}">${moeda(aberto)}</div></div>
             <div class="painel indicador"><div class="rot">Limite disponível</div><div class="val num">${moeda(k.limite - A.limiteUsado(k))}</div><div class="det">de ${moeda(k.limite)}</div></div></div>
-          <div class="lista">${f.itens.map(itemLanc).join('')}</div>
+          <div class="lista">${f.itens.map(x => itemLanc(x)).join('')}</div>
+          ${(() => { const prox = lista.map((x, i) => ({ ...x, i })).filter(x => x.vencimento > f.vencimento).slice(0, 8);
+            return prox.length ? `<div class="prox-fat"><small>Próximas faturas (compras parceladas já lançadas)</small><div class="pf-lista">${prox.map(x => `<button type="button" class="pf-item" data-ir="${x.i}"><span>${UI.MES_CURTO[+x.vencimento.slice(5, 7) - 1]}/${x.vencimento.slice(2, 4)}</span><b class="num">${moeda(x.total)}</b></button>`).join('')}</div></div>` : ''; })()}
           <div class="acoes"><button class="bt bt-sec" id="ed">${ic('editar', 18)} Editar cartão</button><button class="bt bt-sec" id="nc">${ic('mais', 18)} Nova compra</button>${aberto ? `<button class="bt bt-pri" id="pg">Pagar fatura</button>` : ''}</div>`;
         cx.querySelector('#fa').onclick = () => { idx--; desenhar(); }; cx.querySelector('#fp').onclick = () => { idx++; desenhar(); };
+        $$('[data-ir]', cx).forEach(b => b.onclick = () => { idx = +b.dataset.ir; desenhar(); });
         if (cx.querySelector('#pg')) cx.querySelector('#pg').onclick = () => { fechar(); pagarFatura(k, f.vencimento); };
         $$('[data-lanc]', cx).forEach(el => el.addEventListener('click', () => { fechar(); formLancamento(A.porId('lancamentos', el.dataset.lanc)); }));
         ligarBt();
@@ -693,17 +745,26 @@ const Telas = (() => {
     const aberto = f.itens.filter(i => !i.pago), total = A.soma(aberto);
     janela({ titulo: `Pagar fatura ${k.nome}`, corpo: `<form novalidate><p>Fatura com vencimento em <b>${UI.dataBR(venc)}</b>: <b class="num">${moeda(total)}</b> em aberto (${aberto.length} compra(s)).</p>
       ${campo({ nome: 'conta', rotulo: 'Pagar com a conta', tipo: 'select', obrig: true, valor: k.conta_id || '', opcoes: [['', 'Selecione a conta…'], ...db.contas.filter(x => x.ativa).map(x => [x.id, `${x.nome} (saldo ${moedaTxt(A.saldoConta(x, UI.hoje()))})`])] })}
-      ${campo({ nome: 'data', rotulo: 'Data do pagamento', tipo: 'date', obrig: true, valor: UI.hoje() })}
-      <p class="peq sub">O pagamento sai da conta escolhida e as compras ficam marcadas como pagas. Para pagamento parcial, use “Nova compra” com o saldo restante na próxima fatura.</p>
-      <div class="acoes"><button class="bt bt-pri">Confirmar pagamento de ${esc(moedaTxt(total))}</button></div></form>`,
+      <div class="grade-2">${campo({ nome: 'data', rotulo: 'Data do pagamento', tipo: 'date', obrig: true, valor: UI.hoje() })}${campo({ nome: 'valor', rotulo: 'Valor pago (R$)', obrig: true, valor: UI.valorEdit(total), attrs: 'inputmode="numeric"', ajuda: 'Pagou só uma parte? Digite o valor pago.' })}</div>
+      <p class="peq sub" id="pf-info">O pagamento sai da conta escolhida e as compras ficam marcadas como pagas.</p>
+      <div class="acoes"><button class="bt bt-pri">Confirmar pagamento</button></div></form>`,
       aoAbrir: (cx, fechar) => {
-        const fm = cx.querySelector('form'); const v = ligarForm(fm, { data: dataRegra });
+        const fm = cx.querySelector('form'); const v = ligarForm(fm, { data: dataRegra, valor: { ...valorRegra(), valida: x => { const n = V.valor(x); return isNaN(n) || n <= 0 ? 'Valor inválido.' : n > total + .005 ? `O valor não pode passar de ${moedaTxt(total)}.` : ''; } } });
+        const info = () => { const n = V.valor(fm.valor.value) || 0, resto = r2(total - n);
+          $('#pf-info', fm).innerHTML = resto > .004 ? `💡 Pagamento parcial: os <b>${moeda(resto)}</b> que faltam vão para a <b>próxima fatura</b> como “Saldo restante”. Atenção: o banco costuma cobrar juros sobre esse valor — quando a fatura chegar, ajuste com o valor cobrado.` : 'O pagamento sai da conta escolhida e as compras ficam marcadas como pagas.'; };
+        fm.valor.addEventListener('input', info);
         fm.addEventListener('submit', async e => {
           e.preventDefault(); if (!v.validar()) return;
+          const pago = r2(V.valor(fm.valor.value)), resto = r2(total - pago);
           const ok = await tratar(async () => {
-            await Dados.inserir('lancamentos', { tipo: 'fatura', descricao: 'Pagamento da fatura ' + k.nome, valor: total, data: fm.data.value, pago: true, data_pagamento: fm.data.value, conta_id: fm.conta.value, cartao_id: k.id, fatura: venc });
+            await Dados.inserir('lancamentos', { tipo: 'fatura', descricao: 'Pagamento da fatura ' + k.nome + (resto > .004 ? ' (parcial)' : ''), valor: pago, data: fm.data.value, pago: true, data_pagamento: fm.data.value, conta_id: fm.conta.value, cartao_id: k.id, fatura: venc });
             await Dados.atualizar('lancamentos', aberto.map(i => i.id), { pago: true, data_pagamento: fm.data.value });
-          }, 'Fatura paga!');
+            if (resto > .004) {   // o que faltou entra como compra na próxima fatura
+              let data = venc, fat = A.calcFatura(k, data); if (fat <= venc) { data = UI.somaMes(venc, 1); fat = A.calcFatura(k, data); }
+              const cat = db.categorias.find(x => x.tipo === 'despesa' && /dívida|juros/i.test(x.nome));
+              await Dados.inserir('lancamentos', { tipo: 'despesa', descricao: `Saldo restante da fatura ${UI.mesAno(venc)}`, valor: resto, data, pago: false, data_pagamento: null, conta_id: null, cartao_id: k.id, fatura: fat, categoria_id: cat?.id || null, tags: ['saldo-fatura'], obs: 'Valor que ficou da fatura anterior (não é compra nova: não entra nos gastos do mês).' });
+            }
+          }, resto > .004 ? 'Pagamento parcial registrado. O restante foi para a próxima fatura.' : 'Fatura paga!');
           if (ok) { fechar(); UI.confete(60); }
         });
       } });
@@ -744,6 +805,30 @@ const Telas = (() => {
   // ====================================================== METAS
   const acumuladoMeta = m => A.soma(db.aportes.filter(a => a.meta_id === m.id));
   function mesesAte(prazo) { if (!prazo) return null; const h = new Date(), p = UI.paraData(prazo); return Math.max(1, (p.getFullYear() - h.getFullYear()) * 12 + p.getMonth() - h.getMonth()); }
+  // Rendimento de investimento: entra na meta sem sair de nenhuma conta (pode ser negativo, se o investimento caiu)
+  const rendeuMeta = m => A.soma(db.aportes.filter(a => a.meta_id === m.id && a.rendimento));
+  function formRendimento(m) {
+    const atual = acumuladoMeta(m);
+    janela({ titulo: 'Rendimento — ' + m.nome, corpo: `<form novalidate><div class="conf-saldo"><small>Guardado nesta meta hoje (no Prumo)</small><b class="num">${moeda(atual)}</b></div>
+      <div class="alternar alt-vis" data-pos="0" role="group" aria-label="Como informar" style="margin:4px 0 14px"><button type="button" data-modo="saldo" class="ativo">Informar o saldo de hoje</button><button type="button" data-modo="valor">Informar quanto rendeu</button></div>
+      <div id="rd-saldo">${campo({ nome: 'saldo', rotulo: 'Quanto vale o investimento hoje (R$)', valor: '', sinal: true, ajuda: 'Veja no aplicativo do banco ou da corretora. O Prumo calcula o rendimento sozinho.' })}</div>
+      <div id="rd-valor" class="oculto">${campo({ nome: 'valor', rotulo: 'Quanto rendeu (R$)', valor: '', sinal: true, ajuda: 'Se o investimento caiu, comece com o sinal “-”.' })}</div>
+      <div class="grade-2">${campo({ nome: 'data', rotulo: 'Data', tipo: 'date', obrig: true, valor: UI.hoje() })}<div></div></div>
+      <p class="peq" id="rd-info"></p><div class="acoes"><button class="bt bt-ouro">Registrar rendimento</button></div></form>`,
+      aoAbrir: (cx, fechar) => {
+        const f = cx.querySelector('form'); let modo = 'saldo';
+        const v = ligarForm(f, { data: dataRegra });
+        const calc = () => modo === 'saldo' ? r2((V.valor(f.saldo.value) || 0) - atual) : r2(V.valor(f.valor.value) || 0);
+        const info = () => { const d = calc(), semValor = !(modo === 'saldo' ? f.saldo.value : f.valor.value);
+          $('#rd-info', f).innerHTML = semValor ? '' : !d ? 'Sem rendimento para registrar.' : `Rendimento de <b class="num ${d > 0 ? 'pos' : 'neg'}">${moeda(d)}</b>${atual > 0 ? ` (${(d / atual * 100).toLocaleString(UI.LOCAL, { maximumFractionDigits: 2 })}% sobre o guardado)` : ''}.`; };
+        f.saldo.addEventListener('input', info); f.valor.addEventListener('input', info);
+        $$('[data-modo]', f).forEach(b => b.onclick = () => { modo = b.dataset.modo; $$('[data-modo]', f).forEach(x => x.classList.toggle('ativo', x === b)); b.parentElement.dataset.pos = modo === 'saldo' ? 0 : 1;
+          $('#rd-saldo', f).classList.toggle('oculto', modo !== 'saldo'); $('#rd-valor', f).classList.toggle('oculto', modo === 'saldo'); info(); });
+        f.addEventListener('submit', async e => { e.preventDefault(); if (!v.validar()) return; const d = calc();
+          if (!d) { aviso('Informe o valor de hoje ou quanto rendeu.', 'erro'); return; }
+          if (await tratar(() => Dados.inserir('aportes', { meta_id: m.id, valor: d, data: f.data.value, obs: d > 0 ? 'Rendimento' : 'Desvalorização', conta_id: null, rendimento: true }), d > 0 ? 'Rendimento registrado! 📈' : 'Desvalorização registrada.')) fechar(); });
+      } });
+  }
   function metas(c) {
     const ativas = db.metas.filter(m => !m.concluida), feitas = db.metas.filter(m => m.concluida);
     const card = m => { const acc = acumuladoMeta(m), falta = Math.max(0, m.valor_alvo - acc), n = mesesAte(m.prazo), p = acc / m.valor_alvo;
@@ -752,7 +837,8 @@ const Telas = (() => {
         <div style="display:flex;justify-content:space-between;margin:14px 0 6px"><b class="num">${moeda(acc)}</b><span class="sub num">de ${moeda(m.valor_alvo)}</span></div>
         <div class="barra" style="height:12px"><i style="width:${Math.min(100, p * 100)}%;background:${esc(m.cor)}"></i></div>
         <p class="peq" style="margin:10px 0">${p >= 1 ? '🎉 Meta atingida!' : n ? `Guarde <b>${moeda(falta / n)}</b> por mês durante ${n} ${n === 1 ? 'mês' : 'meses'} para chegar lá.` : `Faltam <b>${moeda(falta)}</b>.`}</p>
-        <div class="acoes" style="justify-content:flex-start"><button class="bt bt-ouro" data-aporte="${m.id}">${ic('mais', 18)} Guardar</button><button class="bt bt-sec" data-retira="${m.id}">Retirar</button><button class="bt bt-link" data-hist="${m.id}">Histórico</button></div></div>`; };
+        ${(() => { const rd = rendeuMeta(m), base = acc - rd; return rd ? `<p class="peq rend-meta ${rd > 0 ? 'pos' : 'neg'}">📈 ${rd > 0 ? 'Rendeu' : 'Caiu'} <b class="num">${moeda(Math.abs(rd))}</b>${base > 0 ? ` (${(rd / base * 100).toLocaleString(UI.LOCAL, { maximumFractionDigits: 1 })}% sobre o que você guardou)` : ''}</p>` : ''; })()}
+        <div class="acoes" style="justify-content:flex-start"><button class="bt bt-ouro" data-aporte="${m.id}">${ic('mais', 18)} Guardar</button><button class="bt bt-sec" data-retira="${m.id}">Retirar</button><button class="bt bt-sec" data-rend="${m.id}">📈 Rendeu</button><button class="bt bt-link" data-hist="${m.id}">Histórico</button></div></div>`; };
     const guardado = A.guardadoMetas(), emContas = A.soma(db.contas.filter(k => k.ativa).map(k => ({ valor: A.saldoConta(k) })));
     c.innerHTML = `<button id="n-meta" hidden></button>
       <div class="grade g-3" style="margin-bottom:14px">
@@ -766,8 +852,9 @@ const Telas = (() => {
     $$('[data-ed-meta]', c).forEach(b => b.onclick = () => formMeta(A.porId('metas', b.dataset.edMeta)));
     $$('[data-aporte]', c).forEach(b => b.onclick = () => formAporte(A.porId('metas', b.dataset.aporte), 1));
     $$('[data-retira]', c).forEach(b => b.onclick = () => formAporte(A.porId('metas', b.dataset.retira), -1));
+    $$('[data-rend]', c).forEach(b => b.onclick = () => formRendimento(A.porId('metas', b.dataset.rend)));
     $$('[data-hist]', c).forEach(b => b.onclick = () => { const m = A.porId('metas', b.dataset.hist), ls = db.aportes.filter(a => a.meta_id === m.id).sort((a, b) => b.data.localeCompare(a.data));
-      janela({ titulo: 'Histórico — ' + m.nome, corpo: ls.length ? `<div class="lista">${ls.map(a => `<div class="item"><span class="meio"><b>${a.valor > 0 ? 'Guardado' : 'Retirado'}</b><small>${UI.dataBR(a.data)} · ${a.conta_id ? (a.valor > 0 ? 'saiu de ' : 'voltou para ') + esc(A.porId('contas', a.conta_id)?.nome || 'conta') : 'sem conta'}${a.obs ? ' · ' + esc(a.obs) : ''}</small></span><span class="dir"><b class="num ${a.valor > 0 ? 'pos' : 'neg'}">${moeda(a.valor)}</b></span><button class="bt bt-icone" data-rm-ap="${a.id}" aria-label="Excluir">${ic('lixo', 16)}</button></div>`).join('')}</div>` : vazio('Nenhuma movimentação.'),
+      janela({ titulo: 'Histórico — ' + m.nome, corpo: ls.length ? `<div class="lista">${ls.map(a => `<div class="item"><span class="meio"><b>${a.rendimento ? (a.valor > 0 ? '📈 Rendimento' : '📉 Desvalorização') : a.valor > 0 ? 'Guardado' : 'Retirado'}</b><small>${UI.dataBR(a.data)} · ${a.conta_id ? (a.valor > 0 ? 'saiu de ' : 'voltou para ') + esc(A.porId('contas', a.conta_id)?.nome || 'conta') : 'sem conta'}${a.obs ? ' · ' + esc(a.obs) : ''}</small></span><span class="dir"><b class="num ${a.valor > 0 ? 'pos' : 'neg'}">${moeda(a.valor)}</b></span><button class="bt bt-icone" data-rm-ap="${a.id}" aria-label="Excluir">${ic('lixo', 16)}</button></div>`).join('')}</div>` : vazio('Nenhuma movimentação.'),
         aoAbrir: (cx, fechar) => $$('[data-rm-ap]', cx).forEach(x => x.onclick = async () => { if (await confirmar('Excluir', 'Excluir esta movimentação da meta?', { ok: 'Excluir', perigo: true })) { await tratar(() => Dados.excluir('aportes', x.dataset.rmAp), 'Excluído.'); fechar(); } }) }); });
   }
 
@@ -925,8 +1012,8 @@ const Telas = (() => {
     const ym = E.mes;
     const meses = periodoRel === 'ano' ? Array.from({ length: 12 }, (_, i) => `${ym.slice(0, 4)}-${String(i + 1).padStart(2, '0')}`) : A.mesesAte(ym, +periodoRel);
     const rotPer = periodoRel === '1' ? UI.nomeMes(ym) : periodoRel === 'ano' ? 'Ano de ' + ym.slice(0, 4) : `${UI.nomeMes(meses[0])} a ${UI.nomeMes(meses[meses.length - 1])}`;
-    const lanc = db.lancamentos.filter(l => meses.includes(l.data.slice(0, 7)));
-    c.innerHTML = `<div class="abas">${[['categorias', 'Por categoria'], ['fixvar', 'Fixos × variáveis'], ['fluxo', 'Fluxo de caixa'], ['patrimonio', 'Patrimônio'], ['regra', 'Regra 50-30-20'], ['favorecidos', 'Por favorecido']].map(([k, t]) => `<button data-aba="${k}" class="${abaRel === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>
+    const lanc = db.lancamentos.filter(l => meses.includes(l.data.slice(0, 7)) && A.consumo(l));
+    c.innerHTML = `<div class="abas">${[['categorias', 'Por categoria'], ['fixvar', 'Fixos × variáveis'], ['fluxo', 'Fluxo de caixa'], ['patrimonio', 'Patrimônio'], ['regra', 'Regra 50-30-20'], ['favorecidos', 'Por favorecido'], ['ir', 'Imposto de Renda']].map(([k, t]) => `<button data-aba="${k}" class="${abaRel === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>
       <div class="barra-ferr">${navMes()}<select class="entrada" id="per" aria-label="Período">${[['1', 'Só o mês'], ['3', 'Últimos 3 meses'], ['6', 'Últimos 6 meses'], ['12', 'Últimos 12 meses'], ['ano', 'Ano inteiro']].map(([v, t]) => `<option value="${v}" ${periodoRel === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <button class="bt bt-sec" id="csv">${ic('baixar', 18)} Planilha (CSV)</button><button class="bt bt-sec" id="imp">${ic('imprimir', 18)} Imprimir / PDF</button></div>
       <p class="sub peq" style="margin:-6px 0 12px">Período: <b style="text-transform:capitalize">${rotPer}</b></p><div id="rel"></div>`;
@@ -975,6 +1062,33 @@ const Telas = (() => {
         <div class="barra" style="height:12px;margin-top:6px;position:relative"><i style="width:${Math.min(100, p * 100)}%;background:${cor}"></i></div><small class="sub num">${moeda(v)}</small></div>`; };
       rel.innerHTML = `<div class="grade g-12"><div class="painel"><h3>Como funciona</h3><p class="peq">A regra 50-30-20 sugere dividir a renda em: <b>50%</b> para o essencial (moradia, mercado, saúde, transporte), <b>30%</b> para estilo de vida (lazer, restaurantes, compras) e <b>20%</b> para o futuro (investir, reserva, quitar dívidas).</p><p class="peq sub">Cada categoria pertence a um grupo. Ajuste em “Categorias e favorecidos”.</p></div>
         <div class="painel"><h3>Sua divisão <small>renda: ${moeda(renda)}</small></h3>${renda ? linhaR('Essencial', 'necessidades', g.essencial, 50, 'var(--petroleo)') + linhaR('Estilo de vida', 'desejos', g.estilo, 30, 'var(--coral-graf)') + linhaR('Futuro', 'investido + o que sobrou', guardado, 20, 'var(--ouro)') + (g.sem ? `<p class="peq sub">Despesas sem grupo/categoria: ${moeda(g.sem)}</p>` : '') : vazio('Sem receitas no período.')}</div></div>`;
+    } else if (abaRel === 'ir') {
+      // Resumo para a declaração do Imposto de Renda (ano-calendário = ano do mês escolhido)
+      const ano = ym.slice(0, 4), fimAno = `${ano}-12-31`, doAno = db.lancamentos.filter(l => l.data.slice(0, 4) === ano && A.consumo(l));
+      const DEDUZ = [['Saúde', /saúde|saude|médic|medic|odonto|dentist|hospital|clínica|clinica|exame|psic|fisio|plano de saúde/i], ['Educação', /educa|escola|faculdade|colégio|colegio|curso|universidade|mensalidade escolar/i], ['Previdência privada', /previd|pgbl/i], ['Pensão alimentícia', /pensão|pensao/i]];
+      const tipoDed = l => { const t = A.nomeCat(l.categoria_id) + ' ' + l.descricao; return DEDUZ.find(([, re]) => re.test(t))?.[0]; };
+      const ded = doAno.filter(l => l.tipo === 'despesa' && tipoDed(l)).sort((a, b) => a.data.localeCompare(b.data));
+      const rec = {}; doAno.filter(l => l.tipo === 'receita').forEach(l => (rec[A.nomeCat(l.categoria_id)] = (rec[A.nomeCat(l.categoria_id)] || 0) + l.valor));
+      const contasFim = db.contas.map(k => ({ k, v: A.saldoConta(k, fimAno) })).filter(x => Math.abs(x.v) > .004);
+      const metasFim = db.metas.map(m => ({ m, v: A.soma(db.aportes.filter(a => a.meta_id === m.id && a.data <= fimAno)) })).filter(x => x.v > .004);
+      const T_BEM = { imovel: 'Imóvel', veiculo: 'Veículo', empresa: 'Participação em empresa', eletronico: 'Eletrônico', outro: 'Outro bem' };
+      const tab = (cab, linhas, total) => `<div class="rolagem"><table class="tabela"><thead><tr>${cab.map((h, i) => `<th class="${i === cab.length - 1 ? 'r' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}${total != null ? `<tr><td colspan="${cab.length - 1}"><b>Total</b></td><td class="r num"><b>${moeda(total)}</b></td></tr>` : ''}</tbody></table></div>`;
+      rel.innerHTML = `<div class="nota-info" style="margin-bottom:16px">${ic('info', 18)}<p>Resumo do <b>ano-calendário ${ano}</b> para ajudar a preencher a declaração (entregue em ${+ano + 1}). Confira sempre com os informes de rendimentos do seu empregador, do banco e da corretora — eles são o documento oficial.</p></div>
+        <div class="grade g-2">
+          <div class="painel"><h3>💼 Rendimentos recebidos em ${ano}</h3>${Object.keys(rec).length ? tab(['Categoria', 'Total no ano'], Object.entries(rec).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<tr><td>${esc(n)}</td><td class="r num">${moeda(v)}</td></tr>`), A.soma(Object.values(rec).map(v => ({ valor: v })))) : vazio('Nenhuma receita lançada no ano.')}
+            <p class="peq sub">Salário vai em “Rendimentos tributáveis recebidos de pessoa jurídica”; rendimentos de poupança e alguns investimentos são isentos.</p></div>
+          <div class="painel"><h3>🏠 Bens e direitos em 31/12/${ano}</h3>${tab(['Bem ou conta', 'Valor'], [
+              ...contasFim.map(x => `<tr><td>${esc(x.k.nome)}${x.k.banco ? ` <small class="sub">· ${esc(x.k.banco)}</small>` : ''} <small class="sub">(saldo em conta)</small></td><td class="r num">${moeda(x.v)}</td></tr>`),
+              ...metasFim.map(x => `<tr><td>${esc(x.m.nome)} <small class="sub">(guardado/investido)</small></td><td class="r num">${moeda(x.v)}</td></tr>`),
+              ...(db.bens || []).map(b => `<tr><td>${esc(b.nome)} <small class="sub">(${T_BEM[b.tipo] || 'Bem'} · valor atual)</small></td><td class="r num">${moeda(b.valor)}</td></tr>`)],
+              A.soma(contasFim, x => x.v) + A.soma(metasFim, x => x.v) + A.soma(db.bens || []))}
+            <p class="peq sub">Na declaração, imóveis e veículos entram pelo <b>valor de compra</b> (não pelo valor de mercado).</p></div></div>
+        <div class="painel" style="margin-top:16px"><h3>🧾 Despesas que podem ser dedutíveis em ${ano} <small class="num">${moeda(A.soma(ded))}</small></h3>
+          ${ded.length ? tab(['Data', 'Tipo', 'Descrição', 'Pago a', 'CPF/CNPJ', 'Valor'], ded.map(l => { const fv = A.porId('favorecidos', l.favorecido_id); return `<tr><td class="num">${UI.dataBR(l.data)}</td><td>${tipoDed(l)}</td><td>${esc(l.descricao)}</td><td>${esc(fv?.nome || '—')}</td><td class="sub">${fv?.documento ? esc(V.fmt.doc(fv.documento)) : '<span class="neg">falta</span>'}</td><td class="r num">${moeda(l.valor)}</td></tr>`; }), A.soma(ded))
+            : vazio('Nenhuma despesa de saúde, educação, previdência ou pensão no ano.', '<br>O Prumo reconhece pela categoria ou pela descrição.')}
+          <p class="peq sub">A Receita pede o <b>CPF ou CNPJ de quem recebeu</b>. Para aparecer aqui, escolha o favorecido em “Mais detalhes” ao lançar (cadastre em Categorias e favorecidos). Educação tem limite anual por pessoa; saúde não tem limite.</p></div>
+        <div class="painel" style="margin-top:16px"><h3>💳 Dívidas e ônus</h3>${(db.dividas || []).filter(d => !d.quitada).length ? tab(['Dívida', 'Credor', 'Saldo atual'], db.dividas.filter(d => !d.quitada).map(d => `<tr><td>${esc(d.nome)}</td><td>${esc(d.credor || '—')}</td><td class="r num">${moeda(d.saldo)}</td></tr>`), A.soma(db.dividas.filter(d => !d.quitada), d => d.saldo)) : vazio('Nenhuma dívida em aberto cadastrada.')}
+          <p class="peq sub">Declare as dívidas acima de R$ 5.000,00 em 31/12. O valor aqui é o saldo de hoje: confira o saldo em 31/12 no extrato do credor.</p></div>`;
     } else {
       const g = {}; lanc.filter(l => l.favorecido_id && ['receita', 'despesa'].includes(l.tipo)).forEach(l => { (g[l.favorecido_id] ||= { r: 0, d: 0, n: 0 }); g[l.favorecido_id][l.tipo === 'receita' ? 'r' : 'd'] += l.valor; g[l.favorecido_id].n++; });
       const it = Object.entries(g).sort((a, b) => (b[1].d + b[1].r) - (a[1].d + a[1].r));
@@ -1214,7 +1328,7 @@ const Telas = (() => {
   let abaPerfil = 'dados';
   function perfil(c) {
     const p = db.perfil, pr = p.prefs || {};
-    c.innerHTML = `<div class="abas">${[['dados', 'Meus dados'], ['plano', 'Meu plano'], ['pref', 'Preferências'], ['seg', 'Segurança'], ['priv', 'Privacidade (LGPD)']].map(([k, t]) => `<button data-aba="${k}" class="${abaPerfil === k ? 'ativo' : ''}">${t}</button>`).join('')}</div><div id="pf" style="max-width:720px"></div>`;
+    c.innerHTML = `<div class="abas">${[['dados', 'Meus dados'], ['plano', 'Meu plano'], ['pref', 'Preferências'], ['seg', 'Segurança'], ['familia', 'Família'], ['priv', 'Privacidade (LGPD)']].map(([k, t]) => `<button data-aba="${k}" class="${abaPerfil === k ? 'ativo' : ''}">${t}</button>`).join('')}</div><div id="pf" style="max-width:720px"></div>`;
     $$('[data-aba]', c).forEach(b => b.onclick = () => { abaPerfil = b.dataset.aba; A.redesenhar(); });
     const box = $('#pf', c);
     if (abaPerfil === 'dados') {
@@ -1251,7 +1365,17 @@ const Telas = (() => {
           + (zap ? `<a class="bt bt-zap" target="_blank" rel="noopener noreferrer" href="${esc(zap)}">💬 Falar com o administrador</a>` : '')
           + `<a class="bt bt-sec" href="mailto:administracao@vixsulempreendimentos.com.br?subject=${encodeURIComponent('Plano do Prumo')}">✉️ Enviar e-mail</a>`;
         const rj = $('#renovar-ja', box); if (rj) rj.onclick = () => ocupado(rj, async () => { try { await Dados.renovar(); A.redesenhar(); } catch (e) { aviso(e.message, 'erro'); } });
+        if (window.Extras?.naLoja) {   // no aplicativo da Play Store a renovação é feita pelo site
+          $('#contato-adm', box).innerHTML = `<p class="peq">Para renovar ou mudar de plano, acesse <b>admvilson.github.io/prumo</b> pelo navegador do celular ou do computador e entre com o seu CPF.</p>`;
+          return;
+        }
         if (!pg) return;
+        if (s?.pix_auto) {   // PIX automático: o QR Code vem do Mercado Pago e a liberação é sozinha
+          $('#cobranca', box).innerHTML = `<div class="painel cobranca" style="margin-bottom:16px"><h3>🧾 Cobrança em aberto <span class="etiqueta ouro">aguardando pagamento</span></h3>
+            <p class="peq sub" style="margin-top:0">${pg.meses ? `Mais ${pg.meses} ${pg.meses === 1 ? 'mês' : 'meses'} de acesso` : 'Acesso vitalício'}${pg.obs_admin ? ` · ${esc(pg.obs_admin)}` : ''}</p><div id="pix-auto"></div></div>`;
+          const ok = await Extras.pixAutomatico($('#pix-auto', box), () => { aviso('Pagamento confirmado! Seu acesso já foi renovado. 🎉', 'ok'); UI.confete(120); setTimeout(() => location.reload(), 1800); });
+          if (ok) return;   // se o PIX automático falhar, mostra o PIX comum logo abaixo
+        }
         const cc = px.chave ? Pix.copiaECola({ chave: px.chave, nome: px.recebedor, cidade: px.cidade, valor: pg.valor, txid: pg.txid }) : '';
         $('#cobranca', box).innerHTML = `<div class="painel cobranca" style="margin-bottom:16px"><h3>🧾 Cobrança em aberto ${pg.status === 'informado' ? '<span class="etiqueta azul">pagamento informado</span>' : '<span class="etiqueta ouro">aguardando pagamento</span>'}</h3>
           ${cc ? `<div class="pix-caixa"><div class="pix-qr">${Pix.qrSvg(cc, 170)}</div><div><div class="num val-grande">${esc(moedaTxt(pg.valor))}</div>
@@ -1274,6 +1398,7 @@ ${campo({ nome: 'idioma', rotulo: 'Idioma', tipo: 'select', valor: Idioma.atual,
         const prefs = { ...pr, tema: f.tema.value || null, inatividade: +f.inatividade.value, ocultar: f.ocultar.checked, idioma: f.idioma.value };
         await tratar(() => Dados.salvarPerfil({ prefs }), 'Preferências salvas.');
         localStorage.setItem('prumo_tema', prefs.tema || ''); A.aplicarTema(prefs.tema); if (prefs.idioma !== Idioma.atual) Idioma.definir(prefs.idioma); };
+      window.Extras?.prefsLembretes(box);
     } else if (abaPerfil === 'seg') {
       box.innerHTML = `<div class="painel" style="margin-bottom:16px"><h3>${ic('cadeado', 18)} Trocar senha</h3><form id="f-sn" novalidate>
           ${campo({ nome: 'atual', rotulo: 'Senha atual', tipo: 'senha', obrig: true })}${campo({ nome: 'nova', rotulo: 'Nova senha', tipo: 'senha', obrig: true, auto: 'new-password' })}<div class="regras" id="rg"></div><div style="height:8px"></div>
@@ -1290,6 +1415,9 @@ ${campo({ nome: 'idioma', rotulo: 'Idioma', tipo: 'select', valor: Idioma.atual,
         $('#gc', box).onclick = async () => { if (t.tem && !await confirmar('Novo código', 'O código antigo deixará de funcionar. Continuar?')) return; try { const cod = await Dados.novoCodigo(); A.mostrarCodigo(cod, false, () => A.redesenhar()); } catch (e) { aviso(e.message, 'erro'); } }; });
       Dados.auditoria().then(ls => { $('#aud', box).innerHTML = ls.length ? `<div class="rolagem" style="max-height:340px"><table class="tabela"><thead><tr><th>Quando</th><th>O quê</th><th>Origem</th></tr></thead><tbody>${ls.map(a => `<tr><td class="peq num">${UI.dataHoraBR(a.momento)}</td><td class="peq">${esc(a.acao)}${a.tabela ? ' · ' + esc({ lancamentos: 'lançamento', contas: 'conta', cartoes: 'cartão', categorias: 'categoria', favorecidos: 'favorecido', orcamentos: 'orçamento', metas: 'meta', aportes: 'meta (valor)', perfis: 'perfil' }[a.tabela] || a.tabela) : ''}</td><td class="peq sub">${esc(a.ip || '')}</td></tr>`).join('')}</tbody></table></div>` : vazio('Sem registros.'); }).catch(e => ($('#aud', box).textContent = e.message));
       if (Dados.mfa.disponivel) desenharMfa($('#mfa', box));
+      window.Extras?.prefsBloqueio(box);
+    } else if (abaPerfil === 'familia') {
+      window.Extras?.familiaTela(box);
     } else {
       box.innerHTML = `<div class="painel" style="margin-bottom:16px"><h3>Seus direitos</h3><p class="peq">Pela Lei Geral de Proteção de Dados (LGPD), você pode ver, corrigir, baixar e apagar seus dados. Seus dados não são vendidos nem compartilhados. <a href="#" id="vt">Ler os termos completos</a>.</p>
         <div class="acoes" style="justify-content:flex-start"><button class="bt bt-sec" id="exp">${ic('baixar', 18)} Baixar todos os meus dados (JSON)</button><button class="bt bt-sec" id="expc">${ic('baixar', 18)} Lançamentos em planilha (CSV)</button></div></div>
@@ -1331,9 +1459,9 @@ ${campo({ nome: 'idioma', rotulo: 'Idioma', tipo: 'select', valor: Idioma.atual,
   const ST_PG = { aguardando: ['Aguardando', 'ouro'], informado: ['Cliente diz que pagou', 'azul'], confirmado: ['Confirmado', 'verde'], recusado: ['Recusado', 'coral'], cancelado: ['Cancelado', ''] };
   const ST_US = { ativo: ['Ativo', 'verde'], pendente: ['Aguardando pagamento', 'ouro'], bloqueado: ['Bloqueado', 'coral'] };
   const etq = ([t, cor]) => `<span class="etiqueta ${cor}">${esc(t)}</span>`;
-  const quando = d => d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+  const quando = d => d ? new Date(d).toLocaleString(UI.LOCAL, { dateStyle: 'short', timeStyle: 'short' }) : '—';
   async function admin(c) {
-    const ABAS = [['resumo', 'Resumo'], ['pagamentos', 'Pagamentos'], ['codigos', 'Códigos grátis'], ['usuarios', 'Usuários'], ['venda', 'Preço e PIX']];
+    const ABAS = [['resumo', 'Resumo'], ['pagamentos', 'Pagamentos'], ['codigos', 'Códigos grátis'], ['usuarios', 'Usuários'], ['venda', 'Preço e PIX'], ['erros', 'Erros do app']];
     c.innerHTML = `<div class="abas">${ABAS.map(([k, t]) => `<button data-aba="${k}" class="${abaAdm === k ? 'ativo' : ''}">${t}</button>`).join('')}</div><div id="adm"><div class="painel"><p class="sub">Carregando…</p></div></div>`;
     $$('[data-aba]', c).forEach(b => b.onclick = () => { abaAdm = b.dataset.aba; A.redesenhar(); });
     const box = $('#adm', c);
@@ -1456,9 +1584,35 @@ ${campo({ nome: 'idioma', rotulo: 'Idioma', tipo: 'select', valor: Idioma.atual,
             if (r && r.ok === false) return aviso(r.erro, 'erro');
             aviso('Configuração de venda salva!', 'ok'); });
         };
+        // PIX automático (Mercado Pago): o cliente paga e o acesso é liberado sozinho
+        const pa = document.createElement('div'); pa.className = 'painel'; pa.style.marginTop = '16px';
+        pa.innerHTML = `<h3>⚡ PIX automático <small>Mercado Pago</small></h3>
+          <p class="peq" style="margin-top:0">Com o PIX automático, o cliente paga e o acesso é <b>liberado sozinho em segundos</b> — você não precisa conferir cada pagamento. O Mercado Pago cobra uma pequena taxa por PIX recebido (consulte a taxa atual no site deles).</p>
+          <p class="peq">${v.pix_auto ? '<span class="etiqueta verde">Ligado</span> Os clientes já recebem o QR Code do Mercado Pago.' : '<span class="etiqueta">Desligado</span> Os clientes recebem o PIX da sua chave e você confirma em “Pagamentos”.'}</p>
+          <details style="margin:8px 0 12px"><summary class="peq" style="cursor:pointer;font-weight:600;color:var(--petroleo)">Como ligar (só precisa fazer uma vez)</summary><ol class="peq passos-num">
+            <li>Crie uma conta no <b>Mercado Pago</b> (pode ser a da empresa) e entre em <b>Seu negócio → Configurações → Credenciais</b> (ou em “Suas integrações”).</li>
+            <li>Copie o <b>Access Token de produção</b> (começa com <code>APP_USR-</code>).</li>
+            <li>No Supabase, projeto Prumo: <b>Edge Functions → Secrets → Add new secret</b>. Nome: <code>MP_ACCESS_TOKEN</code>, valor: o token copiado. Salve.</li>
+            <li>Volte aqui e toque em <b>Ligar PIX automático</b>. Faça um teste com um cliente de teste.</li></ol></details>
+          <div class="acoes" style="justify-content:flex-start"><button class="bt ${v.pix_auto ? 'bt-sec' : 'bt-pri'}" id="pa-tg">${v.pix_auto ? 'Desligar PIX automático' : 'Ligar PIX automático'}</button></div>`;
+        box.appendChild(pa);
+        pa.querySelector('#pa-tg').onclick = e => ocupado(e.currentTarget, async () => {
+          if (!v.pix_auto && !await confirmar('Ligar PIX automático', 'Você já colocou o <b>MP_ACCESS_TOKEN</b> no Supabase? Sem ele, os clientes verão o PIX comum.', { ok: 'Já coloquei, ligar' })) return;
+          try { await Dados.adm.pixAuto(!v.pix_auto); aviso(v.pix_auto ? 'PIX automático desligado.' : 'PIX automático ligado!', 'ok'); recarregar(); } catch (er) { aviso(er.message, 'erro'); } });
+      } else if (abaAdm === 'erros') {
+        const lista = await Dados.adm.erros();
+        const grupos = {}; lista.forEach(e => { const k = e.mensagem; (grupos[k] ||= { ...e, n: 0, pessoas: new Set() }); grupos[k].n++; if (e.nome) grupos[k].pessoas.add(e.nome); });
+        const gs = Object.values(grupos).sort((a, b) => b.momento.localeCompare(a.momento));
+        box.innerHTML = `<div class="painel"><h3>🐞 Erros do aplicativo <small>últimos 90 dias</small></h3>
+          <p class="peq sub" style="margin-top:0">Quando algo dá errado no aparelho de um cliente, o Prumo registra aqui a mensagem técnica (nunca valores nem dados financeiros). Envie estas mensagens para quem cuida do sistema corrigir.</p>
+          ${gs.length ? `<div class="lista">${gs.map(e => `<details class="item-erro"><summary><span class="etiqueta ${e.n > 5 ? 'coral' : 'ouro'}">${e.n}×</span> <b>${esc(e.mensagem)}</b><small class="sub"> · último ${quando(e.momento)} · versão ${esc(e.versao || '?')} · tela ${esc(e.tela || '?')} · ${e.pessoas.size} pessoa(s)</small></summary>
+            <pre class="pilha">${esc(e.pilha || '(sem detalhes)')}\n\n${esc(e.navegador || '')}</pre></details>`).join('')}</div>
+            <div class="acoes" style="justify-content:flex-start"><button class="bt bt-sec" id="er-cp">${ic('copiar', 18)} Copiar tudo</button><button class="bt bt-sec" id="er-lp" style="color:var(--coral)">Limpar a lista</button></div>` : vazio('Nenhum erro registrado. 🎉')}</div>`;
+        const cp = $('#er-cp', box); if (cp) cp.onclick = () => navigator.clipboard.writeText(gs.map(e => `[${e.n}x] ${e.mensagem} (v${e.versao}, ${e.tela})\n${e.pilha || ''}\n${e.navegador || ''}`).join('\n\n')).then(() => aviso('Copiado!', 'ok'));
+        const lp = $('#er-lp', box); if (lp) lp.onclick = async () => { if (await confirmar('Limpar erros', 'Apagar todos os erros registrados?', { ok: 'Limpar', perigo: true })) { await Dados.adm.limparErros(); recarregar(); } };
       }
     } catch (e) { box.innerHTML = `<div class="painel">${vazio('Não foi possível carregar.', esc(e.message || String(e)))}</div>`; }
   }
 
-  return { painel, pagar, receber, contas, orcamentos, metas, patrimonio, novoPatrimonio, relatorios, cadastros, importar, simuladores, perfil, formLancamento, novaDespesa, novaReceita, formTransferencia, admin, estenderRecorrencias };
+  return { abaPerfil: a => (abaPerfil = a), painel, pagar, receber, contas, orcamentos, metas, patrimonio, novoPatrimonio, relatorios, cadastros, importar, simuladores, perfil, formLancamento, novaDespesa, novaReceita, formTransferencia, admin, estenderRecorrencias };
 })();

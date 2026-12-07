@@ -1,3 +1,8 @@
 Thumbs.db
 desktop.ini
 *.log
+docs/teste-demo.html
+testes/falha.png
+node_modules/
+package.json
+package-lock.json

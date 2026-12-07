@@ -1,0 +1,31 @@
+# Teste automático do Prumo (grátis no GitHub). A cada publicação, um robô abre o aplicativo no modo demonstração,
+# cria uma conta, passa por todas as telas e confere os cálculos. Se algo quebrar, o GitHub avisa por e-mail.
+name: Testes do Prumo
+on:
+  push:
+    paths: ['docs/**', 'testes/**', '.github/workflows/testes.yml']
+  workflow_dispatch:
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Preparar o navegador de teste
+        run: |
+          npm init -y >/dev/null
+          npm i playwright@1 >/dev/null
+          npx playwright install --with-deps chromium
+      - name: Abrir o Prumo em modo demonstração
+        run: |
+          grep -v "cdn.jsdelivr.net/npm/@supabase" docs/index.html > docs/teste-demo.html
+          (cd docs && python3 -m http.server 8080 >/dev/null 2>&1 &)
+          sleep 2
+      - name: Testar
+        run: node testes/rodar.mjs
+      - name: Guardar a imagem da falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: falha, path: testes/falha.png, if-no-files-found: ignore }

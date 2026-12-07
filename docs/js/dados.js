@@ -138,7 +138,7 @@ const Dados = (() => {
   function guardarCache() {
     if (!nuvem || !off.uid || !db.perfil) return;
     clearTimeout(tCache);
-    tCache = setTimeout(() => { try { localStorage.setItem(K.cache(off.uid), JSON.stringify({ em: Date.now(), perfil: db.perfil, ...Object.fromEntries(TABELAS.map(t => [t, db[t]])) })); localStorage.setItem(K.ultimo, off.uid); } catch { } }, 300);
+    tCache = setTimeout(() => { try { localStorage.setItem(K.cache(off.uid), JSON.stringify({ em: Date.now(), perfil: db.perfil, familia: db.familia || null, ...Object.fromEntries(TABELAS.map(t => [t, db[t]])) })); localStorage.setItem(K.ultimo, off.uid); } catch { } }, 300);
   }
   function semConexao() { if (!off.semRede) { off.semRede = true; avisarEstado(); } }
   function comConexao() { if (off.semRede) { off.semRede = false; avisarEstado(); } }
@@ -367,6 +367,18 @@ const Dados = (() => {
       s.pagamentos.push({ id: uuid(), user_id: id, txid: txidLocal(), valor: Number(valor), meses, status: 'aguardando', obs_admin: obs || null, criado_em: new Date().toISOString() });
       demo.gravar(s); return { ok: true };
     },
+    async erros() {
+      if (nuvem) return rpcAdm('adm_erros');
+      return demo.ler().erros || [];
+    },
+    async limparErros() {
+      if (nuvem) return rpcAdm('adm_limpar_erros');
+      const s = demo.ler(); s.erros = []; demo.gravar(s);
+    },
+    async pixAuto(ligar) {
+      if (nuvem) return rpcAdm('adm_pix_auto', { p_ligar: !!ligar });
+      const s = demo.ler(); s.venda.pix_auto = !!ligar; demo.gravar(s); return { ok: true };
+    },
     async salvarConfig(cfg) {
       if (nuvem) return rpcAdm('adm_salvar_config', { p: cfg });
       const s = demo.ler(); s.venda = { ...s.venda, ...cfg, preco: Number(cfg.preco), meses: Number(cfg.meses) }; demo.gravar(s); return { ok: true };
@@ -429,7 +441,7 @@ const Dados = (() => {
       localStorage.removeItem(K.ultimo); off.uid = null; off.fila = [];
     }
     else { const s = demo.ler(); if (s.sessao) demoAudit(s, s.sessao, motivo); s.sessao = null; demo.gravar(s); }
-    db.perfil = null; TABELAS.forEach(t => (db[t] = []));
+    db.perfil = null; db.familia = null; TABELAS.forEach(t => (db[t] = []));
   }
 
   // Duas etapas (aplicativo autenticador: Google Authenticator, Microsoft Authenticator, Authy…)
@@ -471,7 +483,7 @@ const Dados = (() => {
   function aplicarCache() {
     const c = off.uid && lerJSON(K.cache(off.uid));
     if (!c) return false;
-    db.perfil = c.perfil; TABELAS.forEach(t => (db[t] = c[t] || []));
+    db.perfil = c.perfil; db.familia = c.familia || null; TABELAS.forEach(t => (db[t] = c[t] || []));
     return true;
   }
   async function carregar() {
@@ -481,8 +493,10 @@ const Dados = (() => {
       try {
         const [perfil, ...resto] = await Promise.all([
           sb.from('perfis').select('*').single().then(r => { if (r.error) throw new Error(r.error.message); return r.data; }),
+          sb.rpc('familia_info').then(r => r.error ? null : r.data, () => null),   // conta da família (se a migração 2.3 ainda não rodou, fica sem)
           ...TABELAS.map(tudo),
         ]);
+        db.familia = resto.shift();
         db.perfil = perfil; TABELAS.forEach((t, i) => (db[t] = resto[i]));
         // o que ainda está na fila (não chegou ao banco) continua valendo na tela
         off.fila.forEach(aplicarLocal);
@@ -534,7 +548,7 @@ const Dados = (() => {
       // o id é criado aqui mesmo, para funcionar igual com ou sem internet
       const agora = new Date().toISOString();
       lista.forEach(o => { o.id ||= uuid(); });
-      const offline = () => { const linhas = lista.map(o => ({ user_id: db.perfil.id, criado_em: agora, ...(tabela === 'lancamentos' ? { atualizado_em: agora, tags: [], pago: false } : {}), ...o }));
+      const offline = () => { const linhas = lista.map(o => ({ user_id: db.familia?.espaco || db.perfil.id, criado_em: agora, ...(tabela === 'lancamentos' ? { atualizado_em: agora, tags: [], pago: false } : {}), ...o }));
         naFila({ op: 'ins', t: tabela, linhas }); return linhas.map(l => db[tabela].find(x => x.id === l.id)); };
       if (pareceOffline() && off.fila.length) return offline();
       const saida = [];
@@ -666,6 +680,31 @@ const Dados = (() => {
     return { ok: true };
   }
 
+
+  // ---------- Registro de erros do aplicativo (sem dados financeiros) ----------
+  async function registrarErro(e) {
+    const linha = { p_versao: e.versao || '', p_tela: e.tela || '', p_msg: String(e.mensagem || '').slice(0, 500), p_pilha: String(e.pilha || '').slice(0, 2000), p_nav: navigator.userAgent.slice(0, 300) };
+    if (nuvem) { try { await sb.rpc('registrar_erro', linha); } catch { } return; }
+    try { const s = demo.ler(); s.erros = [{ id: Date.now(), momento: new Date().toISOString(), versao: linha.p_versao, tela: linha.p_tela, mensagem: linha.p_msg, pilha: linha.p_pilha, navegador: linha.p_nav, nome: s.dados[s.sessao]?.perfil?.nome || null }, ...(s.erros || [])].slice(0, 300); demo.gravar(s); } catch { }
+  }
+
+  // ---------- Conta da família ----------
+  const familia = {
+    disponivel: nuvem,
+    async info() { if (!nuvem) return null; const { data, error } = await sb.rpc('familia_info'); if (error) throw new Error(msgErro(error)); return data; },
+    async convidar() { const { data, error } = await sb.rpc('familia_convidar'); if (error) throw new Error(msgErro(error)); return data; },
+    async entrar(cod) { const { data, error } = await sb.rpc('familia_entrar', { p_codigo: String(cod || '').toUpperCase().trim() }); if (error) throw new Error(msgErro(error)); return data; },
+    async sair(membro = null) { const { data, error } = await sb.rpc('familia_sair', membro ? { p_membro: membro } : {}); if (error) throw new Error(msgErro(error)); return data; },
+  };
+
+  // ---------- PIX automático (Mercado Pago, pela função do servidor) ----------
+  async function pixAuto(acao = 'criar') {
+    if (!nuvem) return { ok: false, erro: 'Disponível só com o aplicativo ligado ao banco.' };
+    const { data, error } = await sb.functions.invoke('prumo-pix', { body: { acao } });
+    if (error) { let m = null; try { m = (await error.context?.json())?.erro; } catch { } return { ok: false, erro: m || 'Não foi possível falar com o servidor do PIX.' }; }
+    return data;
+  }
+
   return { nuvem, db, sessaoAtual, entrar, verificarMfa, cadastrar, verificarConvite, configPublica, situacao, informarPagamento, renovar, usarCodigo, adm, sair, redefinir, trocarSenha, novoCodigo, temCodigo, mfa,
-    carregar, inserir, atualizar, excluir, salvarPerfil, auditoria, evento, excluirConta, msgErro, uuid, hoje, estadoSync, sincronizar };
+    carregar, inserir, atualizar, excluir, salvarPerfil, auditoria, evento, excluirConta, msgErro, uuid, hoje, estadoSync, sincronizar, registrarErro, familia, pixAuto };
 })();

@@ -7,7 +7,9 @@ const UI = (() => {
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ESC[c]);
 
-  const fmtMoeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  // números e datas no jeito de cada idioma (o dinheiro continua sendo em reais)
+  const LOCAL = { pt: 'pt-BR', en: 'en-US', es: 'es-ES' }[window.Idioma?.atual] || 'pt-BR';
+  const fmtMoeda = new Intl.NumberFormat(LOCAL, { style: 'currency', currency: 'BRL' });
   const moeda = v => `<span class="valor-sens">${esc(fmtMoeda.format(Number(v) || 0))}</span>`;
   const moedaTxt = v => fmtMoeda.format(Number(v) || 0);
   const valorEdit = v => v == null || v === '' ? '' : Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -25,8 +27,9 @@ const UI = (() => {
     return iso(new Date(alvo.getFullYear(), alvo.getMonth(), Math.min(diaFixo || d, ultimo)));
   };
   const somaDias = (s, n) => { const d = paraData(s); d.setDate(d.getDate() + n); return iso(d); };
-  const dataBR = s => s ? s.slice(0, 10).split('-').reverse().join('/') : '';
-  const dataHoraBR = s => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  const dataBR = s => { if (!s) return ''; const [a, m, d] = s.slice(0, 10).split('-'); return LOCAL === 'en-US' ? `${m}/${d}/${a}` : `${d}/${m}/${a}`; };
+  const mesAno = s => s ? `${s.slice(5, 7)}/${s.slice(0, 4)}` : '';
+  const dataHoraBR = s => s ? new Date(s).toLocaleString(LOCAL, { dateStyle: 'short', timeStyle: 'short' }) : '';
   const nomeMes = ym => { const [a, m] = ym.split('-').map(Number); return `${MESES[m - 1]} ${a}`; };
   const diaExtenso = s => { const d = paraData(s); const h = hoje(); if (s === h) return 'Hoje'; if (s === somaDias(h, -1)) return 'Ontem'; if (s === somaDias(h, 1)) return 'Amanhã'; return `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`; };
 
@@ -55,7 +58,7 @@ const UI = (() => {
     alerta: 'M12 3l10 18H2zM12 10v4M12 17.5v.5', ideia: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z',
     seta: 'M7 17L17 7M8 7h9v9', duplicar: 'M8 8h12v12H8zM4 16V4h12', filtro: 'M3 5h18l-7 8v6l-4 2v-8z',
     pagar: 'M12 4v14M6 12l6 6 6-6M4 21h16', receber: 'M12 20V6M6 12l6-6 6 6M4 3h16',
-    camera: 'M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', nuvem: 'M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z',
+    sino: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4', digital: 'M12 11v3M8.5 8.5A5 5 0 0 1 17 12v1.5M7 12a5 5 0 0 0 .3 1.7M12 7a5 5 0 0 0-5 5M9.5 20a9 9 0 0 1-2-5M14 20.5a12 12 0 0 0 1-5M17.5 18a14 14 0 0 0 .5-3M4.5 9a8 8 0 0 1 15 0M4 13.5V12', nuvemOk: 'M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18zM9.5 13.5l2 2 3.5-3.5', camera: 'M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', nuvem: 'M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z',
     semrede: 'M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 4.2-2.6M14.8 10.3A10 10 0 0 1 19 12.9M1.4 9a15 15 0 0 1 4.3-2.7M10.7 5.1A15 15 0 0 1 22.6 9M12 20h.01',
     mov: 'M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4', lista: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
     cal: 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01',
@@ -332,6 +335,6 @@ const UI = (() => {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
-  return { $, $$, esc, moeda, moedaTxt, valorEdit, pct, MESES, MES_CURTO, iso, hoje, paraData, somaMes, somaDias, dataBR, dataHoraBR, nomeMes, diaExtenso,
+  return { $, $$, esc, moeda, moedaTxt, valorEdit, pct, MESES, MES_CURTO, iso, hoje, paraData, somaMes, somaDias, dataBR, mesAno, LOCAL, dataHoraBR, nomeMes, diaExtenso,
     ic, aviso, janela, confirmar, escolher, campo, ligarForm, ocupado, rosca, barras, linha, abrev, baixar, contar, animarNumeros, confete, seletorIcone, ligarIcones, sugestoes, EMOJIS };
 })();
