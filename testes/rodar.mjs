@@ -81,7 +81,7 @@ try {
   for (const [cod, certo, errado] of [['en', /Dashboard|Bank-grade protection/, /Proteção de nível bancário|Movimentações/],
                                       ['es', /Panel|Protección de nivel bancario/, /Proteção de nível bancário|Movimentações/]]) {
     await pagina.evaluate(c => localStorage.setItem('prumo_idioma', c), cod);
-    await pagina.goto(BASE + '#/painel'); await espera(2000);
+    await pagina.reload(); await espera(2000);
     const txt = await pagina.locator('body').innerText();
     ok(certo.test(txt) && !errado.test(txt), `idioma ${cod} traduz a tela` + (certo.test(txt) && !errado.test(txt) ? '' : ' — tela: ' + txt.replace(/\s+/g, ' ').slice(0, 300)));
   }
